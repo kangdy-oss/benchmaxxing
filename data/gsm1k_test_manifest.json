@@ -1,0 +1,124 @@
+{
+  "created": "2026-09-17",
+  "dataset": "ScaleAI/gsm1k",
+  "config": null,
+  "split": "test",
+  "benchmark": "gsm1k",
+  "dataset_revision": "bc09569d09a614b9b530edc7f076fb214ac10493",
+  "datasets_version": "5.0.1",
+  "n_items": 1205,
+  "fields_found_in_source": [
+    "question",
+    "answer"
+  ],
+  "n_chars": {
+    "min": 73,
+    "median": 286,
+    "max": 1043,
+    "mean": 310.49
+  },
+  "n_bytes": {
+    "min": 73,
+    "median": 286,
+    "max": 1043,
+    "mean": 310.59
+  },
+  "empty_or_whitespace_only": [],
+  "duplicate_sha256_groups": {},
+  "n_duplicate_groups": 0,
+  "non_ascii": {
+    "n_questions": 41,
+    "example_item_ids": [
+      "gsm1k_test_0072",
+      "gsm1k_test_0133",
+      "gsm1k_test_0134",
+      "gsm1k_test_0169",
+      "gsm1k_test_0177"
+    ],
+    "char_counts": {
+      "U+2019 RIGHT SINGLE QUOTATION MARK": 43,
+      "U+00BD VULGAR FRACTION ONE HALF": 7,
+      "U+00BC VULGAR FRACTION ONE QUARTER": 4,
+      "U+00BE VULGAR FRACTION THREE QUARTERS": 3,
+      "U+201C LEFT DOUBLE QUOTATION MARK": 3,
+      "U+201D RIGHT DOUBLE QUOTATION MARK": 3,
+      "U+2153 VULGAR FRACTION ONE THIRD": 1,
+      "U+2154 VULGAR FRACTION TWO THIRDS": 1,
+      "U+2155 VULGAR FRACTION ONE FIFTH": 1
+    }
+  },
+  "whitespace": {
+    "questions_with_crlf": 0,
+    "questions_with_leading_ws": 17,
+    "questions_with_trailing_ws": 0,
+    "unusual_whitespace_char_counts": {}
+  },
+  "longest_question": {
+    "item_id": "gsm1k_test_0117",
+    "n_chars": 1043
+  },
+  "any_question_over_6000_chars": false,
+  "jsonl_file": "gsm1k_test.jsonl",
+  "jsonl_sha256": "267293399bfec0c26e70f217f0a3ea34a6cea0428ca4db8e80abfd93fed52efc",
+  "fixture_file": "gsm1k_test_fixture20.jsonl",
+  "fixture_n_items": 20,
+  "notes": [
+    "Provenance: owner org ScaleAI (matches the GSM1k paper, arXiv 2405.00332). Public, not gated, not a mirror of another namespace.",
+    "NO LICENSE is declared: the README contains only dataset_info front matter, with no license field, no description and no usage terms. Flagged, not resolved.",
+    "COUNT DISCREPANCY: the paper describes ~1250 problems; this HF dataset has 1205 items in the test split. Recorded as found, not reconciled."
+  ],
+  "comparability": {
+    "note": "C3 (matched fresh control set) assumes the control is stylistically similar to the target benchmark. Descriptive only; no conclusion drawn here.",
+    "compared_with_file": "gsm8k_test.jsonl",
+    "gsm1k": {
+      "n_items": 1205,
+      "n_chars": {
+        "min": 73,
+        "median": 286,
+        "max": 1043,
+        "mean": 310.49,
+        "p5": 136,
+        "p25": 213,
+        "p50": 286,
+        "p75": 373,
+        "p95": 577
+      },
+      "n_bytes": {
+        "min": 73,
+        "median": 286,
+        "max": 1043,
+        "mean": 310.59,
+        "p5": 136,
+        "p25": 213,
+        "p50": 286,
+        "p75": 374,
+        "p95": 577
+      }
+    },
+    "gsm8k": {
+      "n_items": 1319,
+      "n_chars": {
+        "min": 73,
+        "median": 222,
+        "max": 848,
+        "mean": 239.87,
+        "p5": 119,
+        "p25": 168,
+        "p50": 222,
+        "p75": 291,
+        "p95": 431
+      },
+      "n_bytes": {
+        "min": 73,
+        "median": 222,
+        "max": 848,
+        "mean": 239.99,
+        "p5": 119,
+        "p25": 168,
+        "p50": 222,
+        "p75": 291,
+        "p95": 431
+      }
+    }
+  }
+}

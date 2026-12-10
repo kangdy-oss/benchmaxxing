@@ -1,0 +1,29 @@
+{
+  "model": "k2-horizon-mova",
+  "url": "<lab inference server>",
+  "date": "2026-11-16T08:18:48.563773+00:00",
+  "request": {
+    "top_logprobs_num": 1000,
+    "temperature": 1.0,
+    "logprob_start_len": 0
+  },
+  "served_revision": "unverified",
+  "served_dtype": "unverified",
+  "n_real_vocab": 250062,
+  "n_real_vocab_note": "unverified: 1 + the largest token id seen in any top-k list",
+  "bos": "<|ifm|begin_of_text|>, prepended by the server: the text's first token is scored",
+  "counts": {
+    "positions": 113733,
+    "outside_top_k": 1170,
+    "tail_mass_median": 0.0004700553233619731,
+    "tail_mass_p99": 0.11800355037558642,
+    "vocab_size_lower_bound": 250062
+  },
+  "packages": {
+    "python": "3.12.14",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "requests": "2.34.2"
+  },
+  "tail": "A"
+}

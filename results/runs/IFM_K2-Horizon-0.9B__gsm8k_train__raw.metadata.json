@@ -1,0 +1,48 @@
+{
+  "scorer_version": "1.1.0",
+  "backend": "hf",
+  "model_config_file": "configs/k2_horizon_0.9b.json",
+  "model_config": {
+    "model_id": "IFM/K2-Horizon-0.9B",
+    "revision": "d0a0fa251a3ad685bd55efae6321eaeab7ef9156",
+    "trust_remote_code": true,
+    "prepend_bos": true,
+    "device": "auto",
+    "dtype": "float32",
+    "vocab_normalization": "len_tokenizer",
+    "n_output_rows": 64256,
+    "len_tokenizer": 64256
+  },
+  "revision": "d0a0fa251a3ad685bd55efae6321eaeab7ef9156",
+  "device_used": "mps",
+  "dtype": "float32",
+  "n_real_vocab": 64256,
+  "context_token": "<|begin_of_text|>",
+  "context_token_id": 0,
+  "items_file": "data/gsm8k_train.jsonl",
+  "dataset_revision": "740312add88f781978c0658806c59bc2815b9866",
+  "dataset_manifest_sha256": "05566f421fd7599ed708154388f41ea667db20cda9d2fec3a845d1af838ca182",
+  "dataset_jsonl_sha256": "9af753743313ebca14088e09b039fb6d14041efe037b2306e8547b3acba9d203",
+  "git_commit": "03ca7ddde2905a379399a1e6fcbbb0bd32eccb39",
+  "package_versions": {
+    "python": "3.12.14",
+    "pandas": "3.0.5",
+    "torch": "2.14.0",
+    "transformers": "5.17.0",
+    "datasets": "5.0.1",
+    "open_lm": null
+  },
+  "start_time": "2026-10-02T01:55:53.885389+00:00",
+  "end_time": "2026-10-02T02:09:21.936228+00:00",
+  "wall_time_s": 808.05,
+  "s_per_item_mean": 0.1081,
+  "n_items_this_run": 7473,
+  "n_items_total": 7473,
+  "n_tokens_this_run": 454964,
+  "n_tokens_total": 454964,
+  "n_scored_tokens_total": 447491,
+  "peak_memory_mb": {
+    "mps.current_allocated_memory": 4128.33447265625,
+    "mps.driver_allocated_memory": 5194.625
+  }
+}

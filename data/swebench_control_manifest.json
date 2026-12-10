@@ -1,0 +1,31 @@
+{
+  "dataset_revision": "GitHub search, 2026-10-31",
+  "built": "2026-10-31",
+  "source": "GitHub search API, unauthenticated",
+  "query": "repo:<repo> is:issue is:closed reason:completed linked:pr created:>=2026-08-01",
+  "repos": [
+    "astropy/astropy",
+    "matplotlib/matplotlib",
+    "mwaskom/seaborn",
+    "pallets/flask",
+    "psf/requests",
+    "pydata/xarray",
+    "pylint-dev/pylint",
+    "pytest-dev/pytest",
+    "scikit-learn/scikit-learn",
+    "sphinx-doc/sphinx",
+    "sympy/sympy"
+  ],
+  "n_items": 263,
+  "skipped": {
+    "bot": 5,
+    "empty_body": 0
+  },
+  "form": "title + '\\n' + body + '\\n', as SWE-bench's problem_statement",
+  "jsonl_sha256": "30ad15fa9614222cd6e9d3d4180840c81b1c63a67f44c5bb5e0743a4013e5e9b",
+  "notes": [
+    "Django left out: Trac, not GitHub",
+    "unseen-by-the-models rests on the date; cutoffs unverified",
+    "issue bodies are as of the build date; edits after it are not tracked"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "model": "glm-5.3",
+  "url": "<lab inference server>",
+  "date": "2026-11-03T07:57:24.178119+00:00",
+  "request": {
+    "top_logprobs_num": 1000,
+    "temperature": 1.0,
+    "logprob_start_len": "one token before score_from"
+  },
+  "served_revision": "unverified",
+  "served_dtype": "unverified",
+  "n_real_vocab": 154851,
+  "n_real_vocab_note": "unverified: 1 + the largest token id seen in any top-k list",
+  "bos": "none: position 0 unscored",
+  "counts": {
+    "positions": 122059,
+    "outside_top_k": 222,
+    "tail_mass_median": 2.0725731803006298e-06,
+    "tail_mass_p99": 0.007358677103055963,
+    "vocab_size_lower_bound": 154851
+  },
+  "packages": {
+    "python": "3.12.14",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "requests": "2.34.2"
+  },
+  "tail": "A"
+}

@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xformers-stub"
+version = "0.0.0"
+description = "Import-only xformers stub for loading open_lm on macOS; every symbol raises if used."
+
+[tool.setuptools]
+packages = ["xformers"]

@@ -1,0 +1,29 @@
+{
+  "model": "kimi-k3.1-pro",
+  "url": "<lab inference server>",
+  "date": "2026-11-10T23:30:32.201563+00:00",
+  "request": {
+    "top_logprobs_num": 1000,
+    "temperature": 1.0,
+    "logprob_start_len": "one token before score_from"
+  },
+  "served_revision": "unverified",
+  "served_dtype": "unverified",
+  "n_real_vocab": 163840,
+  "n_real_vocab_note": "unverified: 1 + the largest token id seen in any top-k list",
+  "bos": "none: position 0 unscored",
+  "counts": {
+    "positions": 76233,
+    "outside_top_k": 96,
+    "tail_mass_median": 1.5996404738594094e-06,
+    "tail_mass_p99": 0.0020024061851173264,
+    "vocab_size_lower_bound": 163840
+  },
+  "packages": {
+    "python": "3.12.14",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "requests": "2.34.2"
+  },
+  "tail": "B"
+}

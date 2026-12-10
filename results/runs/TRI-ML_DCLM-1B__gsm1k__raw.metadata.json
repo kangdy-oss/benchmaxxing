@@ -1,0 +1,53 @@
+{
+  "scorer_version": "1.1.0",
+  "backend": "hf",
+  "model_config_file": "configs/dclm_1b.json",
+  "model_config": {
+    "model_id": "TRI-ML/DCLM-1B",
+    "revision": "f43c272dab1b06bc5fdd6bbb5819f8a30ef2833b",
+    "backend": "hf",
+    "loader": "open_lm+xformers_stub",
+    "venv": ".venv-dclm",
+    "dtype": "float32",
+    "device": "auto",
+    "attn_impl": "torch_attn",
+    "context_token": "<|endoftext|>",
+    "context_token_id": 0,
+    "vocab_normalization": "len_tokenizer",
+    "len_tokenizer": 50277,
+    "n_output_rows": 50432,
+    "context_length": 2048
+  },
+  "revision": "f43c272dab1b06bc5fdd6bbb5819f8a30ef2833b",
+  "device_used": "mps",
+  "dtype": "float32",
+  "n_real_vocab": 50277,
+  "context_token": "<|endoftext|>",
+  "context_token_id": 0,
+  "items_file": "data/gsm1k_test.jsonl",
+  "dataset_revision": "bc09569d09a614b9b530edc7f076fb214ac10493",
+  "dataset_manifest_sha256": "6ad1a60168182b253b266fceb049f66e09e059c1fd8bf0d41b9bb69e197a3d24",
+  "dataset_jsonl_sha256": "267293399bfec0c26e70f217f0a3ea34a6cea0428ca4db8e80abfd93fed52efc",
+  "git_commit": "03ca7ddde2905a379399a1e6fcbbb0bd32eccb39",
+  "package_versions": {
+    "python": "3.12.14",
+    "pandas": "3.0.6",
+    "torch": "2.14.0",
+    "transformers": "4.57.6",
+    "datasets": null,
+    "open_lm": null
+  },
+  "start_time": "2026-10-05T03:51:39.926646+00:00",
+  "end_time": "2026-10-05T03:54:14.257591+00:00",
+  "wall_time_s": 154.33,
+  "s_per_item_mean": 0.1281,
+  "n_items_this_run": 1205,
+  "n_items_total": 1205,
+  "n_tokens_this_run": 89637,
+  "n_tokens_total": 89637,
+  "n_scored_tokens_total": 88432,
+  "peak_memory_mb": {
+    "mps.current_allocated_memory": 5552.763671875,
+    "mps.driver_allocated_memory": 7354.625
+  }
+}

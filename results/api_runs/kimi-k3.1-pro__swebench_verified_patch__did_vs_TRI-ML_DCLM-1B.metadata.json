@@ -1,0 +1,29 @@
+{
+  "model": "kimi-k3.1-pro",
+  "reference": "TRI-ML/DCLM-1B",
+  "k": 1000,
+  "cut_bytes": 80,
+  "exclude_prefix": "django__",
+  "rank_left_out": [
+    "rank__uniform",
+    "rank__expert_disagreement",
+    "rank__entropy",
+    "rank__inverse_entropy",
+    "rank__frequency",
+    "rank__inverse_frequency",
+    "rank__min_k_pp_10"
+  ],
+  "verified_items": 236,
+  "control_items": 122,
+  "matched_per_set": 122,
+  "bootstrap": {
+    "seed": 20260917,
+    "n": 10000
+  },
+  "date": "2026-11-15T22:30:14.383977+00:00",
+  "packages": {
+    "python": "3.12.14",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5"
+  }
+}

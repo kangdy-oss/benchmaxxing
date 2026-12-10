@@ -1,0 +1,47 @@
+{
+  "scorer_version": "1.1.0",
+  "backend": "hf",
+  "model_config_file": "configs/tinyllama_1.1b.json",
+  "model_config": {
+    "model_id": "TinyLlama/TinyLlama_v1.1",
+    "revision": "ff3c701f2424c7625fdefb9dd470f45ef18b02d6",
+    "tokenizer": "sentencepiece",
+    "n_output_rows": 32000,
+    "len_tokenizer": 32000,
+    "device": "auto",
+    "dtype": "float32",
+    "vocab_normalization": "len_tokenizer"
+  },
+  "revision": "ff3c701f2424c7625fdefb9dd470f45ef18b02d6",
+  "device_used": "mps",
+  "dtype": "float32",
+  "n_real_vocab": 32000,
+  "context_token": "<s>",
+  "context_token_id": 1,
+  "items_file": "data/gsm1k_test.jsonl",
+  "dataset_revision": "bc09569d09a614b9b530edc7f076fb214ac10493",
+  "dataset_manifest_sha256": "6ad1a60168182b253b266fceb049f66e09e059c1fd8bf0d41b9bb69e197a3d24",
+  "dataset_jsonl_sha256": "267293399bfec0c26e70f217f0a3ea34a6cea0428ca4db8e80abfd93fed52efc",
+  "git_commit": "03ca7ddde2905a379399a1e6fcbbb0bd32eccb39",
+  "package_versions": {
+    "python": "3.12.14",
+    "pandas": "3.0.5",
+    "torch": "2.14.0",
+    "transformers": "5.17.0",
+    "datasets": "5.0.1",
+    "open_lm": null
+  },
+  "start_time": "2026-10-17T04:31:53.925676+00:00",
+  "end_time": "2026-10-17T04:34:09.086128+00:00",
+  "wall_time_s": 135.16,
+  "s_per_item_mean": 0.1122,
+  "n_items_this_run": 1205,
+  "n_items_total": 1205,
+  "n_tokens_this_run": 105740,
+  "n_tokens_total": 105740,
+  "n_scored_tokens_total": 104535,
+  "peak_memory_mb": {
+    "mps.current_allocated_memory": 4200.35205078125,
+    "mps.driver_allocated_memory": 5144.625
+  }
+}

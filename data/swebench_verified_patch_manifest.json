@@ -1,0 +1,12 @@
+{
+  "dataset_revision": "swebench_verified_patch, built 2026-11-02",
+  "built": "2026-11-02",
+  "source": "data/swebench_verified.jsonl answers",
+  "form": "issue.rstrip('\\n') + '\\n\\n' + patch; only the patch (from score_from) is scored",
+  "patch_rule": "non-test .py file blocks, git index lines dropped",
+  "n_items": 269,
+  "dropped": {
+    "no_py_fix_left": 0
+  },
+  "jsonl_sha256": "dd9e0cbd1fbcef6a1853847196352ade97ca0778e717aea29cad13a523ba232d"
+}

@@ -1,0 +1,11 @@
+{
+  "model_id": "IFM/K2-Horizon-0.9B",
+  "revision": "d0a0fa251a3ad685bd55efae6321eaeab7ef9156",
+  "trust_remote_code": true,
+  "prepend_bos": true,
+  "device": "auto",
+  "dtype": "float32",
+  "vocab_normalization": "len_tokenizer",
+  "n_output_rows": 64256,
+  "len_tokenizer": 64256
+}

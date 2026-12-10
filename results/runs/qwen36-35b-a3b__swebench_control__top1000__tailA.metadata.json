@@ -1,0 +1,29 @@
+{
+  "model": "qwen36-35b-a3b",
+  "url": "<lab inference server>",
+  "date": "2026-11-11T07:23:19.188505+00:00",
+  "request": {
+    "top_logprobs_num": 1000,
+    "temperature": 1.0,
+    "logprob_start_len": 0
+  },
+  "served_revision": "unverified",
+  "served_dtype": "unverified",
+  "n_real_vocab": 248070,
+  "n_real_vocab_note": "unverified: 1 + the largest token id seen in any top-k list",
+  "bos": "none: position 0 unscored",
+  "counts": {
+    "positions": 138702,
+    "outside_top_k": 1029,
+    "tail_mass_median": 0.0003010806414383005,
+    "tail_mass_p99": 0.0895185828658562,
+    "vocab_size_lower_bound": 248070
+  },
+  "packages": {
+    "python": "3.12.14",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "requests": "2.34.2"
+  },
+  "tail": "A"
+}

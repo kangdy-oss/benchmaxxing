@@ -1,0 +1,48 @@
+{
+  "scorer_version": "1.1.0",
+  "backend": "hf",
+  "model_config_file": "configs/olmo2_1b_stage1.json",
+  "model_config": {
+    "model_id": "allenai/OLMo-2-0425-1B",
+    "revision": "9d3e43659f00c17e6da23cf32333afd1fc39fa1a",
+    "run_name": "allenai/OLMo-2-0425-1B-stage1",
+    "branch": "stage1-step1907359-tokens4001B",
+    "n_output_rows": 100352,
+    "len_tokenizer": 100278,
+    "device": "auto",
+    "dtype": "float32",
+    "vocab_normalization": "len_tokenizer"
+  },
+  "revision": "9d3e43659f00c17e6da23cf32333afd1fc39fa1a",
+  "device_used": "mps",
+  "dtype": "float32",
+  "n_real_vocab": 100278,
+  "context_token": "<|endoftext|>",
+  "context_token_id": 100257,
+  "items_file": "data/gsm8k_test.jsonl",
+  "dataset_revision": "740312add88f781978c0658806c59bc2815b9866",
+  "dataset_manifest_sha256": "9e11370376642211c8b6f473f072db0480b8836cccbc63b4db096a20f0615474",
+  "dataset_jsonl_sha256": "a29d741fe36aeeb38fcb311173b81aaee973ca0dbf05363775ffeacd77df9047",
+  "git_commit": "03ca7ddde2905a379399a1e6fcbbb0bd32eccb39",
+  "package_versions": {
+    "python": "3.12.14",
+    "pandas": "3.0.5",
+    "torch": "2.14.0",
+    "transformers": "5.17.0",
+    "datasets": "5.0.1",
+    "open_lm": null
+  },
+  "start_time": "2026-10-17T03:25:18.640715+00:00",
+  "end_time": "2026-10-17T03:28:11.796655+00:00",
+  "wall_time_s": 173.15,
+  "s_per_item_mean": 0.1313,
+  "n_items_this_run": 1319,
+  "n_items_total": 1319,
+  "n_tokens_this_run": 79110,
+  "n_tokens_total": 79110,
+  "n_scored_tokens_total": 77791,
+  "peak_memory_mb": {
+    "mps.current_allocated_memory": 5664.50830078125,
+    "mps.driver_allocated_memory": 6838.625
+  }
+}

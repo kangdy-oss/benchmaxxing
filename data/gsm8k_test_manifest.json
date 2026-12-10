@@ -1,0 +1,66 @@
+{
+  "created": "2026-09-17",
+  "dataset": "openai/gsm8k",
+  "config": "main",
+  "split": "test",
+  "benchmark": "gsm8k",
+  "dataset_revision": "740312add88f781978c0658806c59bc2815b9866",
+  "datasets_version": "5.0.1",
+  "n_items": 1319,
+  "fields_found_in_source": [
+    "question",
+    "answer"
+  ],
+  "n_chars": {
+    "min": 73,
+    "median": 222,
+    "max": 848,
+    "mean": 239.87
+  },
+  "n_bytes": {
+    "min": 73,
+    "median": 222,
+    "max": 848,
+    "mean": 239.99
+  },
+  "empty_or_whitespace_only": [],
+  "duplicate_sha256_groups": {},
+  "n_duplicate_groups": 0,
+  "non_ascii": {
+    "n_questions": 60,
+    "example_item_ids": [
+      "gsm8k_test_0000",
+      "gsm8k_test_0040",
+      "gsm8k_test_0066",
+      "gsm8k_test_0097",
+      "gsm8k_test_0105"
+    ],
+    "char_counts": {
+      "U+2019 RIGHT SINGLE QUOTATION MARK": 68,
+      "U+00A0 NO-BREAK SPACE": 7,
+      "U+20AC EURO SIGN": 5,
+      "U+201C LEFT DOUBLE QUOTATION MARK": 1,
+      "U+201D RIGHT DOUBLE QUOTATION MARK": 1,
+      "U+00BE VULGAR FRACTION THREE QUARTERS": 1,
+      "U+2014 EM DASH": 1,
+      "U+2013 EN DASH": 1
+    }
+  },
+  "whitespace": {
+    "questions_with_crlf": 0,
+    "questions_with_leading_ws": 0,
+    "questions_with_trailing_ws": 0,
+    "unusual_whitespace_char_counts": {
+      "U+00A0 NO-BREAK SPACE": 7
+    }
+  },
+  "longest_question": {
+    "item_id": "gsm8k_test_1077",
+    "n_chars": 848
+  },
+  "any_question_over_6000_chars": false,
+  "jsonl_file": "gsm8k_test.jsonl",
+  "jsonl_sha256": "a29d741fe36aeeb38fcb311173b81aaee973ca0dbf05363775ffeacd77df9047",
+  "fixture_file": "gsm8k_test_fixture20.jsonl",
+  "fixture_n_items": 20
+}

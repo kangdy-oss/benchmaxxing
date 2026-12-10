@@ -1,0 +1,135 @@
+{
+  "created": "2026-10-01",
+  "dataset": "openai/gsm8k",
+  "config": "main",
+  "split": "train",
+  "benchmark": "gsm8k_train",
+  "dataset_revision": "740312add88f781978c0658806c59bc2815b9866",
+  "datasets_version": "5.0.1",
+  "n_items": 7473,
+  "fields_found_in_source": [
+    "question",
+    "answer"
+  ],
+  "n_chars": {
+    "min": 42,
+    "median": 217,
+    "max": 985,
+    "mean": 234.51
+  },
+  "n_bytes": {
+    "min": 42,
+    "median": 217,
+    "max": 991,
+    "mean": 234.63
+  },
+  "empty_or_whitespace_only": [],
+  "duplicate_sha256_groups": {},
+  "n_duplicate_groups": 0,
+  "non_ascii": {
+    "n_questions": 308,
+    "example_item_ids": [
+      "gsm8k_train_train_0022",
+      "gsm8k_train_train_0045",
+      "gsm8k_train_train_0060",
+      "gsm8k_train_train_0073",
+      "gsm8k_train_train_0075"
+    ],
+    "char_counts": {
+      "U+2019 RIGHT SINGLE QUOTATION MARK": 395,
+      "U+20AC EURO SIGN": 23,
+      "U+00E9 LATIN SMALL LETTER E WITH ACUTE": 12,
+      "U+201D RIGHT DOUBLE QUOTATION MARK": 7,
+      "U+201C LEFT DOUBLE QUOTATION MARK": 6,
+      "U+00A0 NO-BREAK SPACE": 6,
+      "U+00A3 POUND SIGN": 5,
+      "U+00B3 SUPERSCRIPT THREE": 3,
+      "U+00A2 CENT SIGN": 3,
+      "U+00F1 LATIN SMALL LETTER N WITH TILDE": 2,
+      "U+2013 EN DASH": 2,
+      "U+2028 LINE SEPARATOR": 2,
+      "U+00E8 LATIN SMALL LETTER E WITH GRAVE": 2,
+      "U+00BE VULGAR FRACTION THREE QUARTERS": 1,
+      "U+00BC VULGAR FRACTION ONE QUARTER": 1,
+      "U+00E7 LATIN SMALL LETTER C WITH CEDILLA": 1,
+      "U+2018 LEFT SINGLE QUOTATION MARK": 1,
+      "U+200B ZERO WIDTH SPACE": 1,
+      "U+0410 CYRILLIC CAPITAL LETTER A": 1
+    }
+  },
+  "whitespace": {
+    "questions_with_crlf": 0,
+    "questions_with_leading_ws": 0,
+    "questions_with_trailing_ws": 0,
+    "unusual_whitespace_char_counts": {
+      "U+00A0 NO-BREAK SPACE": 6,
+      "U+2028 LINE SEPARATOR": 2
+    }
+  },
+  "longest_question": {
+    "item_id": "gsm8k_train_train_3331",
+    "n_chars": 985
+  },
+  "any_question_over_6000_chars": false,
+  "jsonl_file": "gsm8k_train.jsonl",
+  "jsonl_sha256": "9af753743313ebca14088e09b039fb6d14041efe037b2306e8547b3acba9d203",
+  "fixture_file": "gsm8k_train_fixture20.jsonl",
+  "fixture_n_items": 20,
+  "notes": [
+    "GSM8K train split, scored as a same-source control for the test split"
+  ],
+  "comparability": {
+    "note": "C3 (matched fresh control set) assumes the control is stylistically similar to the target benchmark. Descriptive only; no conclusion drawn here.",
+    "compared_with_file": "gsm8k_test.jsonl",
+    "gsm8k_train": {
+      "n_items": 7473,
+      "n_chars": {
+        "min": 42,
+        "median": 217,
+        "max": 985,
+        "mean": 234.51,
+        "p5": 117,
+        "p25": 168,
+        "p50": 217,
+        "p75": 280,
+        "p95": 414
+      },
+      "n_bytes": {
+        "min": 42,
+        "median": 217,
+        "max": 991,
+        "mean": 234.63,
+        "p5": 117,
+        "p25": 168,
+        "p50": 217,
+        "p75": 280,
+        "p95": 414
+      }
+    },
+    "gsm8k": {
+      "n_items": 1319,
+      "n_chars": {
+        "min": 73,
+        "median": 222,
+        "max": 848,
+        "mean": 239.87,
+        "p5": 119,
+        "p25": 168,
+        "p50": 222,
+        "p75": 291,
+        "p95": 431
+      },
+      "n_bytes": {
+        "min": 73,
+        "median": 222,
+        "max": 848,
+        "mean": 239.99,
+        "p5": 119,
+        "p25": 168,
+        "p50": 222,
+        "p75": 291,
+        "p95": 431
+      }
+    }
+  }
+}

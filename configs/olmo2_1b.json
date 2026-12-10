@@ -1,0 +1,10 @@
+{
+  "model_id": "allenai/OLMo-2-0425-1B",
+  "revision": "a1847dff35000b4271fa70afc5db10fd29fedbdf",
+  "branch": "main",
+  "n_output_rows": 100352,
+  "len_tokenizer": 100278,
+  "device": "auto",
+  "dtype": "float32",
+  "vocab_normalization": "len_tokenizer"
+}

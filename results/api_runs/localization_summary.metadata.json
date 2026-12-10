@@ -1,0 +1,21 @@
+{
+  "prompt": "Below is an issue from the GitHub repository {repo}. Without seeing the repository, name the one source file, as a path from the repository root, that most likely has to be changed to resolve it. Answer with the path only.\n\n{issue}",
+  "params": {
+    "temperature": 0,
+    "max_tokens": 16384,
+    "enable_thinking": false,
+    "note": "replies cached under a smaller limit (128, 4096) kept when they named a .py path or stopped on their own"
+  },
+  "url": "<lab inference server>",
+  "date": "2026-11-16T08:54:51.557021+00:00",
+  "bootstrap": {
+    "seed": 20260917,
+    "n": 10000
+  },
+  "packages": {
+    "python": "3.12.14",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "requests": "2.34.2"
+  }
+}

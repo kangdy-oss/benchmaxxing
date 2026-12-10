@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# virtual environments (see env/README.md)
+.venv*/
+
+# benchmark text is rebuilt locally from its source and never committed (see README, Data)
+data/*.jsonl
+
+# scoring outputs
+results/**/*.parquet
+results/api_runs/*.jsonl
+
+# generated grid section written by scripts/run_proxy_grid.py
+docs/_grid.md
+
+# LaTeX build products
+docs/manuscript/*.aux
+docs/manuscript/*.bbl
+docs/manuscript/*.blg
+docs/manuscript/*.log
+docs/manuscript/*.out
+docs/manuscript/*.fls
+docs/manuscript/*.fdb_latexmk
+docs/manuscript/*.synctex.gz
+
+# OS and editors
+.DS_Store
+.vscode/
+.idea/

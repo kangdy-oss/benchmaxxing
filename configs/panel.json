@@ -1,0 +1,40 @@
+{
+  "report": "docs/_grid.md",
+  "target": "IFM/K2-Horizon-0.9B",
+  "reference": "TRI-ML/DCLM-1B",
+  "panel": [
+    {
+      "model_id": "TRI-ML/DCLM-1B",
+      "label": "DCLM-1B",
+      "short": "DCLM"
+    },
+    {
+      "model_id": "IFM/K2-Horizon-0.9B",
+      "label": "K2-Horizon-0.9B",
+      "short": "K2",
+      "prose": "K2-Horizon"
+    }
+  ],
+  "comparisons": [
+    {
+      "model_id": "allenai/OLMo-2-0425-1B",
+      "run": "allenai/OLMo-2-0425-1B-stage1",
+      "label": "OLMo-2-1B-before-midtraining"
+    },
+    {
+      "model_id": "allenai/OLMo-2-0425-1B",
+      "label": "OLMo-2-1B-after-midtraining"
+    },
+    {
+      "model_id": "TinyLlama/TinyLlama_v1.1",
+      "label": "TinyLlama-1.1B"
+    }
+  ],
+  "contrasts": [
+    {
+      "label": "OLMo-2-1B-after-minus-before",
+      "of": "OLMo-2-1B-after-midtraining",
+      "minus": "OLMo-2-1B-before-midtraining"
+    }
+  ]
+}

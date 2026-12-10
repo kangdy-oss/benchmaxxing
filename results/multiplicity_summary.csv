@@ -1,0 +1,4 @@
+method,critical_abs_z,survivors
+"nominal, normal p < 0.05",1.959963984540054,21
+Benjamini-Hochberg,3.017223034300458,5
+max-T (Westfall-Young),3.2547093108127343,4

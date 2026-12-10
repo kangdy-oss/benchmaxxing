@@ -1,0 +1,11 @@
+{
+  "model_id": "allenai/OLMo-2-0425-1B",
+  "revision": "9d3e43659f00c17e6da23cf32333afd1fc39fa1a",
+  "run_name": "allenai/OLMo-2-0425-1B-stage1",
+  "branch": "stage1-step1907359-tokens4001B",
+  "n_output_rows": 100352,
+  "len_tokenizer": 100278,
+  "device": "auto",
+  "dtype": "float32",
+  "vocab_normalization": "len_tokenizer"
+}

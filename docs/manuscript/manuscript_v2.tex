@@ -1,0 +1,513 @@
+% Manuscript on the benchmark-exposure study, in the official ICML 2026 style (icml2026.sty and
+% icml2026.bst from media.icml.cc, [preprint] option with the footer set to the manuscript's status).
+% Build:
+%   .venv-ref/bin/python scripts/run_multiplicity.py         # results/multiplicity_summary.csv
+%   .venv-plot/bin/python scripts/plot_manuscript_figures.py # fig_gsm8k_v2.pdf, fig_swebench_v2.pdf
+%   cd docs/manuscript && pdflatex manuscript_v2 && bibtex manuscript_v2 && pdflatex manuscript_v2 && pdflatex manuscript_v2
+% Numbers come from results/; update them by hand when those change.
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage[preprint]{icml2026}
+\makeatletter
+\renewcommand{\ICML@preprint}{\textit{Unpublished manuscript, November 2026.}}
+\makeatother
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\newcommand{\m}[1]{\texttt{#1}}
+
+\icmltitlerunning{A Difference-in-Differences Test for Benchmark Exposure}
+
+\begin{document}
+
+\twocolumn[
+  \icmltitle{A Difference-in-Differences Test for Benchmark Exposure\\ in Language Models}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{Dongyeon Kang}{umich}
+    \icmlauthor{Yuekai Sun}{umich}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{umich}{University of Michigan, Ann Arbor, MI, USA}
+  \icmlcorrespondingauthor{Dongyeon Kang}{kangdy@umich.edu}
+  \icmlcorrespondingauthor{Yuekai Sun}{yuekai@umich.edu}
+
+  \icmlkeywords{benchmark contamination, membership inference, difference-in-differences, multiple testing}
+
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{D.K. designed the study, ran all experiments and analyses, and wrote the manuscript.
+Y.S. advised the project, suggested the comparison across proxy metrics, and provided access to the lab's model
+server. }
+
+\begin{abstract}
+A model whose training data contained a benchmark can score well on it by recall, and its training data are rarely
+available to check. Likelihood-based detectors compare a model's surprise on benchmark text with its surprise on other
+text, so they confuse exposure with differences between the texts. We propose a difference-in-differences test in which a
+reference model that has not seen the benchmark absorbs the difference between the benchmark and a freshly written
+counterpart. We first validate it on GSM8K, where searchable training corpora and small open models allow placebo models and a
+positive control, and five of 99 candidate metrics survive false discovery rate control for a 0.9B-parameter model and replicate
+on held-out questions. We then apply it to SWE-bench Verified, where no such checks exist, and find that two of four open-weight
+models predict gold patches far better than those of 263 fresh issues from the same repositories, an exposure that the standard
+file-localization check misses or detects only unreliably.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Benchmark scores are how the field compares language models, and the comparison holds only if the test items are new to
+the model. Web-scale training corpora contain copies of popular benchmarks, and most developers do not release their data.
+When a benchmark has leaked into training, a high score can reflect recall rather than the ability the benchmark was built
+to measure. Newly written counterparts make the problem visible. On GSM1k, a fresh set of problems written to match the
+grade-school math benchmark GSM8K \citep{cobbe2021gsm8k}, several model families scored lower than on the original
+\citep{zhang2024gsm1k}.
+
+Accuracy alone cannot separate recall from capability, and the training data needed to check for overlap is usually
+unavailable. The remaining evidence is the model itself, namely how unsurprised it is by the benchmark's text.
+Likelihood-based detectors such as Min-K\% \citep{shi2023detecting} and Min-K\%++ \citep{zhang2025minkpp} score text this
+way, but their verdict rests on comparing the benchmark with some other text. Any difference between the two sets in style,
+length or time then shifts the score as much as exposure does, and without such a shift these detectors perform near chance
+\citep{duan2024mia}. Their thresholds are tuned on labelled data that do not exist for a new model, uncertainty is rarely
+reported, and the many variants of each detector invite selective reporting.
+
+We treat exposure detection as a causal comparison and borrow the difference-in-differences (DiD) design
+\citep{angrist2009mostly}. A target model's gap in surprise between a benchmark and its fresh counterpart mixes the
+difference between the two texts with any extra familiarity with the benchmark. A reference model that has not seen the
+benchmark reads the same text, so its gap measures the first alone, and subtracting it leaves the target's exposure under an
+assumption we state and probe.
+
+A test meant for settings without ground truth must first be checked where ground truth exists. We therefore develop the test
+on GSM8K, which offers what such a check needs. A fresh counterpart already exists in GSM1k. The training corpora of several
+small open models can be searched for the benchmark, which yields models with confirmed exposure and models with little of it.
+Small models can also be scored over their full vocabulary, so every candidate metric can be computed. We then carry the
+validated design to SWE-bench Verified, the standard benchmark for coding agents, where exposure matters most and none of these
+checks is available, since the models are large, their training data are undisclosed and only the top candidates of their
+predictions can be read. Our contributions are as follows.
+
+\begin{itemize}
+\item A DiD test for benchmark exposure whose identifying assumption, stated at the level of items, explains each design
+choice (\Cref{sec:method}).
+\item A validation on GSM8K that screens 99 likelihood metrics under false discovery rate control, checks the result against the
+dependence among metrics and on held-out questions, and tests it with placebo models and a positive control confirmed in a
+training corpus (\Cref{sec:gsm8k,sec:controls}).
+\item An application to SWE-bench Verified that carries over the validated design and its lessons, and finds that two of four
+open-weight models have seen the gold patches, which the standard file-localization check misses or detects only unreliably
+(\Cref{sec:swebench}).
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Likelihood-based detection.} Min-K\% averages the log-probabilities of a text's least likely tokens
+\citep{shi2023detecting}, and Min-K\%++ standardizes each token's log-probability by the mean and spread the model expected
+at that position \citep{zhang2025minkpp}. \citet{duan2024mia} find that such membership-inference attacks barely beat chance
+when member and non-member text come from the same distribution, and that their reported successes often reflect a shift
+between the two. We keep the likelihood signal and let a reference model absorb that shift.
+
+\paragraph{Fresh counterparts.} Re-creating a benchmark after models were trained gives items they cannot have seen, as GSM1k
+does for GSM8K \citep{zhang2024gsm1k}. Such counterparts are compared through accuracy, so a drop mixes exposure with any
+difference in difficulty. We use a counterpart inside a likelihood comparison, where the reference measures the difference in
+difficulty.
+
+\paragraph{Contamination checks for SWE-bench.} SWE-bench asks a model to resolve real GitHub issues
+\citep{jimenez2024swebench}, and SWE-bench Verified, its subset of 500 tasks that annotators confirmed as solvable, is now the
+standard comparison for coding agents \citep{chowdhury2024verified}. The usual check asks a model to name the file to fix from
+the issue text alone, with higher accuracy on Verified than elsewhere taken as a sign of memory \citep{liang2025illusion}. We
+run this check against the likelihood of the gold patch, on a counterpart drawn from the same repositories.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{What Is Measured}
+
+We score the raw benchmark text, without prompts or answers, because exposure acts on the text itself. Accuracy also rises
+with capability, whereas lower surprise at the exact text of the items is the direct trace of having seen them. A language
+model predicts each token from the ones before it, and its surprise at a token is $-\log p$.
+
+Two models tokenize the same text differently, so per-token averages compare different pieces of text. The DiD subtracts one
+model's score from the other's, which is meaningful only if both scores refer to the same text. We therefore cut each item at
+byte positions where both tokenizers place a boundary and score each resulting \emph{unit} by the sum of its tokens' surprise,
+which is exact by the chain rule. Before this alignment, a whitespace token of one tokenizer alone produced spurious significant
+results.
+
+Which reading of the prediction carries exposure is not known in advance. Following \citet{patel2026proxy}, an item's score is a
+weighted mean of a \emph{core metric} $m_u$ over its units,
+\begin{equation}
+S(x) = \frac{\sum_{u\in x} w_u\, m_u}{\sum_{u\in x} w_u}.
+\label{eq:score}
+\end{equation}
+We use their ten core metrics (cross-entropy, top-$k$ miss for four values of $k$, entropy, rank, reciprocal rank, margin and
+wrong-confidence) and their eight weightings, and add the Min-K\%++ token score as an eleventh metric and its selection of the
+lowest-scoring 10\% of units as a ninth weighting. The 99 combinations, 98 of them defined, are oriented so that higher means
+less familiar (Appendix~\ref{app:grid}). We screen all of them rather than choose one, since any single choice would be
+arbitrary, and control the error of that search (\Cref{sec:inference}).
+
+\subsection{Estimand and Identification}
+\label{sec:identification}
+
+Let $T$ be the target model, $R$ the reference, $b$ the benchmark and $c$ its fresh counterpart. For a fixed combination,
+suppose that model $M$'s score on item $x$ is
+\begin{equation}
+S_M(x) = \alpha_M + \beta_M^{\top} f(x) + \theta_M\,\mathbf{1}[x\in b] + u_M(x),
+\label{eq:model}
+\end{equation}
+where $f(x)$ collects properties of the text that affect how predictable it is, such as its length, the density of numbers or
+how the tokenizers split it, $\beta_M$ is how strongly model $M$ responds to them, $\theta_M\le 0$ is the effect of exposure on
+benchmark items, and $u_M(x)$ has mean zero within each set. The estimand is $\theta_T$. The DiD estimate
+\begin{equation}
+\hat\theta = (\bar S_{T,b}-\bar S_{T,c}) - (\bar S_{R,b}-\bar S_{R,c}),
+\label{eq:did}
+\end{equation}
+where $\bar S_{M,B}$ is model $M$'s mean score over set $B$, has expectation
+\begin{equation}
+\mathbb{E}\,\hat\theta = \theta_T - \theta_R + \underbrace{(\beta_T-\beta_R)^{\top}(\bar f_b-\bar f_c)}_{\Delta}.
+\label{eq:bias}
+\end{equation}
+The overall level $\alpha_M$ cancels in the inner difference, which is why model strength drops out. The bias $\Delta$ vanishes
+when, for every property, either the two models respond to it equally or the two sets are balanced on it. This is the item-level
+counterpart of parallel trends, and it is what the design must make plausible. Two other failures shrink the estimate. A
+reference that has seen the benchmark ($\theta_R<0$) pulls it toward zero, and past zero only if the reference is more exposed
+than the target, and a target that has seen the counterpart lowers $\bar S_{T,c}$ with the same effect.
+
+\Cref{eq:bias} holds for one combination at a time, and $\Delta=0$ for one core metric does not imply $\Delta=0$ for another,
+because parallel trends is not invariant to monotone transformations of the outcome \citep{roth2023parallel}. The core metrics
+are different transformations of the same predictions, so they can disagree even without exposure, and no single combination is
+treated as decisive.
+
+\subsection{Making the Assumption Plausible}
+\label{sec:levers}
+
+\Cref{eq:bias} points to three levers. The first is balance. Item length is a known violation, since later tokens in a longer
+item have more context and the two models benefit by different amounts. We split both sets into ten bands at the deciles of their
+pooled byte lengths and keep, in each band, as many items from each set as the smaller set has there. This makes the two sets'
+length distributions nearly equal, so the length term of $\Delta$ vanishes whatever the two models' sensitivities, without
+assuming how surprise depends on length. \emph{Retained} is the matched estimate as a share of the unmatched one.
+
+The second is the choice of reference. A reference whose sensitivities $\beta_R$ are close to the target's keeps $\Delta$ small
+whatever the imbalance, which is why two checkpoints of one model give the cleanest comparison (\Cref{sec:falsification}).
+
+The third is adjustment for measured properties. On the counterpart the exposure term is absent for both models, so regressing
+the per-item difference $S_T(x)-S_R(x)$ on $f(x)$ within the counterpart estimates $\beta_T-\beta_R$ without exposure leaking into
+the estimate, and
+\begin{equation}
+\hat\theta_{\mathrm{adj}} = \hat\theta - (\hat\beta_T-\hat\beta_R)^{\top}(\bar f_b-\bar f_c)
+\label{eq:adjusted}
+\end{equation}
+removes the part of $\Delta$ due to measured properties, in the spirit of conditional parallel trends
+\citep{abadie2005semiparametric}. The regression is refit in every bootstrap replicate.
+
+\subsection{Inference}
+\label{sec:inference}
+
+Items are the unit of sampling, so we resample items with replacement within each set, and within a set the same draw serves both
+models so that their per-item scores stay paired. With 10,000 replicates the 95\% interval is the 2.5th to 97.5th percentile of
+$\hat\theta^{*}$, and $z=\hat\theta/\mathrm{sd}(\hat\theta^{*})$ puts combinations measured in different units on one scale.
+Tests are two-sided, because combinations that move against exposure reveal $\Delta\ne 0$.
+
+Screening 98 combinations needs multiplicity control. Our primary rule is the Benjamini--Hochberg (BH) procedure at a 5\% false
+discovery rate \citep{benjamini1995fdr}. A screen aims to find metrics worth trusting, and the false discovery rate bounds the
+expected share of false ones among those found. BH's guarantee, however, assumes tests that are independent or positively
+dependent. Our 98 statistics are computed from the same predictions on the same items, so they are strongly correlated, and for
+two-sided tests positive dependence is not guaranteed. We therefore check the BH discoveries with the single-step max-$T$
+procedure \citep{westfall1993resampling}. It takes its critical value from the bootstrap distribution of
+$\max_j |\hat\theta^{*}_j-\hat\theta_j|/\mathrm{sd}(\hat\theta^{*}_j)$, which reflects the dependence actually present, and
+controls the stricter family-wise error rate, the probability of even one false discovery. A combination that survives both
+does not rest on BH's assumption.
+
+Multiplicity control guards against sampling error, not against bias. A combination with $\Delta\ne 0$ reflects a real difference
+between the two models and survives any correction, so the corrections are paired with the falsification tests below. Selection
+and confirmation are also separated. Combinations are selected on the benchmark's test split and confirmed on its training split
+against the same counterpart. Because the confirmation items are disjoint from the selection items, their sampling error is
+independent of the selection, although properties peculiar to the shared counterpart are not tested this way.
+
+\subsection{Falsification and Validation}
+\label{sec:falsification}
+
+\emph{Placebo models} with little measured exposure, placed in the target's slot, have $\theta_T\approx 0$, so any significant
+$\hat\theta$ they produce measures $\Delta$ for that pair and shows how often bias passes for exposure. A \emph{positive control},
+a model whose exposure is confirmed in its training corpus, should give $\hat\theta<0$. Its cleanest form compares two checkpoints
+of one model, before and after a training stage that added the benchmark, with the earlier checkpoint as the reference. The two
+share a tokenizer and all earlier training, so $\beta_T\approx\beta_R$ and $\Delta\approx 0$ by construction. What this contrast
+cannot separate is exposure to the benchmark from anything else the stage added.
+
+\section{Experiments}
+\label{sec:experiments}
+
+The experiments follow the two stages of the introduction. \Cref{sec:gsm8k,sec:controls} validate the test on GSM8K, where
+exposure can be checked against training corpora, and \Cref{sec:swebench} applies what that validation established to
+SWE-bench Verified, where it cannot.
+
+\subsection{Validation on GSM8K Against GSM1k}
+\label{sec:gsm8k}
+
+\paragraph{Setup.} The target is K2-Horizon-0.9B \citep{ifm2026k2}, a recent open model whose model and dataset cards do not
+mention decontamination against GSM8K. The reference is DCLM-1B \citep{li2024dclm}. The benchmark is the GSM8K test set (1,319
+questions) and the counterpart is GSM1k (1,205 questions), whose questions are 70.6 bytes longer on average. Length matching leaves
+947 questions per set with a mean gap of 2.7 bytes.
+
+\paragraph{Why both differences are needed.} For cross-entropy with uniform weights, K2 is 0.083 nats per unit less surprised than
+DCLM on GSM8K, but already 0.071 less on GSM1k, so comparing the two models on GSM8K alone mostly measures model strength. A single
+model's gap between the benchmarks is no better. DCLM's own gap is significant in 32 of the 99 combinations, 30 of them in the
+direction ``GSM8K is harder'', so one model alone would mistake the writing difference for unfamiliarity.
+
+\begin{figure*}[t]
+\vskip 0.1in
+\begin{center}
+\centerline{\includegraphics[width=\textwidth]{fig_gsm8k_v2.pdf}}
+\caption{Screening the metric combinations for exposure of K2-Horizon-0.9B to GSM8K. (a) The 98 defined combinations sorted by their
+length-matched $z$ for GSM8K test against GSM1k, with the rejection regions of Benjamini--Hochberg at a 5\% false discovery rate and
+of max-$T$ at a 5\% family-wise error rate. Twenty have a 95\% bootstrap interval below zero and none above it, five survive
+Benjamini--Hochberg, and four of these also survive max-$T$. (b) The same combinations on GSM8K training questions against the same
+GSM1k items. Nineteen of the twenty selected combinations replicate with the same sign, and the rank correlation between the two $z$
+values over all 98 combinations is 0.63.}
+\label{fig:gsm8k}
+\end{center}
+\vskip -0.2in
+\end{figure*}
+
+\paragraph{Screening.} Twenty combinations place K2 on the exposure side with an interval that excludes zero, and none is significant
+in the other direction (\Cref{fig:gsm8k}a). Five survive BH, rank with Gaussian weights and the Min-K\%++ score under four weightings
+(\Cref{tab:gsm8k}), and four of them also survive max-$T$ (critical $|z|=3.25$), all but the weakest, Min-K\%++ score with $1-H$
+weights. The count of 20 is not itself a finding. Within each length band the larger set keeps a random subset of its items, and
+repeating that draw with 50 seeds gives between 13 and 34 significant combinations. Without matching, 56 are significant, many of
+them because GSM1k is longer. Per-unit cross-entropy, the quantity behind perplexity, is significant only without matching ($z=-6.1$
+unmatched against $-1.3$ matched). The five BH survivors, by contrast, are significant in all 50 draws and keep 48--98\% of their
+unmatched estimate.
+
+\paragraph{Replication on unseen questions.} On GSM8K training questions against the same GSM1k items (1,205 per set after
+matching), 19 of the 20 remain significant with the same sign, and the one exception keeps its sign (\Cref{fig:gsm8k}b). The
+replicated signal is larger than the larger sample explains, so K2 finds GSM8K's training questions even more familiar than its
+test questions.
+
+\paragraph{Adjustment for measured properties.} Applying \Cref{eq:adjusted} with seven properties of each question (log length,
+the densities of digits, numbers and capitalized names, shared units per byte, and tokens per unit for each tokenizer) removes a
+median of 16--20\% of K2's estimates, mostly through tokenization and the density of numbers. Rank with Gaussian weights moves from
+$-0.84$ to $-0.62$ ($z=-2.52$) and Min-K\%++ score with uniform weights from $-0.024$ to $-0.019$ ($z=-2.55$).
+
+\begin{table*}[t]
+\caption{The five combinations that survive Benjamini--Hochberg control, and two published detectors, for K2-Horizon-0.9B against
+DCLM-1B. \emph{DiD} is the length-matched estimate for GSM8K test against GSM1k in the metric's own units, with its 95\% bootstrap
+interval, and $^{\dagger}$ marks survivors of max-$T$. \emph{Ret.} is the share retained after length matching and \emph{Train} the
+replication on held-out training questions. The last three columns put other models in K2's place. \emph{Positive} is the OLMo-2
+checkpoint after against before a mid-training stage whose corpus contained the GSM8K test set, and the two placebo models have
+little measured exposure. Values in these columns are $z$, negative toward exposure, with $|z|>1.96$ significant.}
+\label{tab:gsm8k}
+\vskip 0.1in
+\begin{center}
+\begin{small}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+& & \multicolumn{4}{c}{K2-Horizon-0.9B} & Positive & \multicolumn{2}{c}{Placebo} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-7}\cmidrule(l){8-9}
+Core metric & Weighting & DiD [95\% CI] & $z$ & Ret. & Train & OLMo-2 mid & OLMo-2 pre & TinyLlama \\
+\midrule
+Rank & Gaussian & $-0.839$ [$-1.310$, $-0.395$] & $-3.59^{\dagger}$ & 48\% & $-6.8$ & $-3.9$ & $-0.7$ & $+0.2$ \\
+Min-K\%++ score & $1-p$ & $-0.042$ [$-0.065$, $-0.018$] & $-3.37^{\dagger}$ & 84\% & $-8.7$ & $-1.7$ & $-0.8$ & $-2.8$ \\
+Min-K\%++ score & $1-$freq & $-0.024$ [$-0.038$, $-0.010$] & $-3.36^{\dagger}$ & 91\% & $-9.7$ & $-1.9$ & $-0.4$ & $-1.5$ \\
+Min-K\%++ score & Uniform & $-0.024$ [$-0.038$, $-0.010$] & $-3.36^{\dagger}$ & 91\% & $-9.7$ & $-1.9$ & $-0.4$ & $-1.5$ \\
+Min-K\%++ score & $1-H$ & $-0.025$ [$-0.040$, $-0.009$] & $-3.15$ & 98\% & $-9.6$ & $-1.8$ & $0.0$ & $-0.5$ \\
+\midrule
+\multicolumn{2}{@{}l}{Min-K\%++ \citep{zhang2025minkpp}} & $-0.143$ [$-0.250$, $-0.029$] & $-2.53$ & 79\% & $-8.1$ & $-3.5$ & $+3.3$ & $+0.2$ \\
+\multicolumn{2}{@{}l}{Cross-entropy (perplexity)} & $-0.011$ [$-0.029$, $+0.006$] & $-1.27$ & 24\% & $-10.7$ & $-3.7$ & $+2.0$ & $+0.6$ \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table*}
+
+\subsection{Placebo Models and a Positive Control}
+\label{sec:controls}
+
+\paragraph{Exposure confirmed in training corpora.} We counted exact matches of each GSM8K test question's first 15 words in
+training corpora with infini-gram \citep{liu2024infinigram}. The Pile, released before GSM8K, contains none, so such matches do not
+arise by chance. DCLM-1B's corpus contains 0.2\% of the questions and OLMo-2's pretraining corpus 3.3\%. Adding OLMo-2's mid-training
+mix \citep{olmo2024olmo2} raises this to 82.6\%, because that mix includes the GSM8K test set. None of these corpora contains more
+than 0.7\% of GSM1k.
+
+\paragraph{Placebo models.} OLMo-2-0425-1B before mid-training and TinyLlama \citep{zhang2024tinyllama} serve as placebo targets.
+Across the grid they are far from null. OLMo-2 before mid-training has 5 nominally significant combinations toward exposure and 17
+against, and TinyLlama 9 and 10. After BH, OLMo-2 still has 1 and 9, so $\Delta\ne 0$ for whole families of metrics in some model
+pairs, and multiplicity control alone cannot certify a combination. For the five survivors the placebos are quiet. None is
+significant for OLMo-2 before mid-training ($|z|\le 0.8$), and one, Min-K\%++ score with $1-p$ weights, is significant for TinyLlama
+($z=-2.8$).
+
+\paragraph{Positive control.} The two OLMo-2-0425-1B checkpoints, before and after a mid-training stage that included the GSM8K test
+set, give the contrast of \Cref{sec:falsification}. It is significant toward exposure in 22 combinations and against it in 1, and in
+9 and 0 after BH. Rank with Gaussian weights responds ($z=-3.9$) about as strongly as it does for K2 ($-3.6$), while the four
+Min-K\%++-score survivors respond only weakly ($-1.7$ to $-1.9$). Rank with Gaussian weights is therefore the one survivor that passes
+every check, max-$T$, all 50 matching draws, replication, both placebos and the positive control. We read the four Min-K\%++-score
+survivors as evidence that K2 and DCLM differ in the direction of exposure, not yet as validated detectors. The published detectors
+fare worse. Min-K\%++ does not survive BH for K2 and is significant in the wrong direction for the OLMo-2 placebo, and per-unit
+cross-entropy detects heavy exposure but not K2's test-set signal.
+
+\subsection{Application to SWE-bench Verified}
+\label{sec:swebench}
+
+\paragraph{What carries over from GSM8K.} The SWE-bench analysis reuses the validated design unchanged, with shared text units,
+DCLM-1B as the reference, length matching, the paired bootstrap and BH control over the grid. It also applies three lessons of the
+validation. First, neither a single combination nor the count of significant ones is decisive (\Cref{sec:gsm8k}), so we report
+agreement across combinations after BH. Second, the reference's own gap between the two sets shows whether the sets differ as text.
+On GSM8K one model's gap reflected the writing difference between the benchmarks (\Cref{sec:gsm8k}), and a reference gap near zero
+means the sets are equally predictable for a model that has not seen them, so a large target gap cannot come from a difficulty
+difference both models share. Third, the placebo models showed that significance against exposure signals $\Delta\ne 0$
+(\Cref{sec:controls}), so we read such results as bias, not as absence of exposure. Two things do not carry over. Rank, the metric
+that passed every check on GSM8K, cannot be computed from the server's top 1,000 candidates, and no model has confirmed exposure to
+Verified, so SWE-bench has no positive control. Its evidence therefore rests on checks within SWE-bench, named below.
+
+\paragraph{Design.} Three further decisions are specific to an agentic benchmark. First, the counterpart comes from the same
+repositories, because comparing Verified with another benchmark mixes memory of the benchmark with familiarity with its well-known
+repositories, a property that enters $\Delta$. Second, the counterpart consists of issues opened after the models were likely trained,
+so that the exposure term is absent on it, an assumption we cannot verify for undisclosed training data. Third, we score the gold patch
+as well as the issue. On GSM8K the item is the question, but in an agentic benchmark the question, an issue, is public on GitHub for
+every model, whereas training on the benchmark leaves its trace in the solution.
+
+\paragraph{Data and models.} SWE-bench Verified has 269 tasks whose issues are on GitHub, which we keep, leaving out Django's 231 from
+its own tracker, whose format our counterpart cannot reproduce. The counterpart is 263 issues opened on or after August 1, 2026 in the
+same 11 repositories and closed with a linked pull request. For the 173 resolved by a merged pull request that changes non-test Python
+files, that change serves as the gold patch. The targets are the four open-weight models on our lab's inference server that return
+token log-probabilities, named here as served, \m{glm-5.3}, \m{kimi-k3.1-pro}, \m{qwen36-35b-a3b} and \m{k2-horizon-mova}. Their exact
+checkpoints and training cutoffs are not visible to us. The server returns the top 1,000 candidates at each position, so we drop the 7
+rank combinations, leaving 90 defined ones, and count a combination only when it is significant in the same direction under two
+bounds on the missing probability mass. These rules were fixed before any comparison was computed, so they could not be tuned to the
+results. The reference remains DCLM-1B, scored locally over its full vocabulary.
+
+\paragraph{Three measurements.} (1) \emph{The issue text}, as for GSM8K, 210 issues per set after length matching. (2) \emph{The file to
+fix}, the standard check \citep{liang2025illusion}. Given the repository name and the issue, the model names one file, which counts as
+correct when the gold patch changes it, and we compare accuracy between the 269 Verified and 173 counterpart issues. (3) \emph{The gold
+patch}. The issue is followed by its patch and only the patch is scored, 122 items per set after matching within the reference's
+2,048-token context.
+
+\begin{figure*}[t]
+\vskip 0.1in
+\begin{center}
+\centerline{\includegraphics[width=\textwidth]{fig_swebench_v2.pdf}}
+\caption{SWE-bench Verified against 263 issues filed since August 2026 in the same repositories. (a) Gold patch. How much less
+surprising Verified's patches are than the counterpart's, for each target model and for the reference on the same text units, with
+95\% bootstrap intervals. The reference's intervals include zero for every comparison, while \m{glm-5.3} and \m{kimi-k3.1-pro} find
+Verified's patches far easier. (b) Issue recall. The share of 210 length-matched issues per set in which the model still guesses more
+than 10\% of the most surprising tenth of units correctly, with Wilson 95\% intervals. The same two models recall many Verified issues
+almost word for word and almost no counterpart issues (Fisher's exact test, $p<10^{-10}$ for both, $p\ge 0.6$ for the other two).
+(c) File localization, the standard check. Accuracy on Verified minus the counterpart in percentage points, with 95\% bootstrap
+intervals. It detects \m{glm-5.3} in this run but not in two reruns, and it misses \m{kimi-k3.1-pro}.}
+\label{fig:swebench}
+\end{center}
+\vskip -0.2in
+\end{figure*}
+
+\paragraph{The gold patch separates the models.} The reference finds Verified's patches and the counterpart's equally predictable. Its
+gap is 0.01 to 0.04 nats per unit with intervals that include zero, and its first guess is right on 69--71\% of tokens in both sets.
+Against that baseline \m{glm-5.3} and \m{kimi-k3.1-pro} predict Verified's patches far better, by 0.37 [0.31, 0.42] and 0.29 [0.25,
+0.33] nats per unit (\Cref{fig:swebench}a). Their first guess is right on 90.6\% and 94.2\% of Verified's patch tokens against 83.3\%
+and 87.5\% for the counterpart, 79 and 74 of the 90 combinations survive BH toward exposure under both bounds, and the gap holds within
+each of the seven repositories present in both sets. For \m{qwen36-35b-a3b} and \m{k2-horizon-mova} no combination survives BH. These
+checks take the place of the positive control that GSM8K had. The reference sees no difference between the sets, the gap holds in
+every repository, and two of four large models show none, so neither a difficulty difference nor a property that all large models
+respond to explains it. Coding skill would help on both sets alike, while having seen the answers helps on Verified alone, so two of
+the four models have most likely seen Verified's solutions or data containing them.
+
+\paragraph{The issue text shows exposure only as recall.} Averaged over an issue, every model finds Verified less surprising than the
+counterpart, and the reference does so by more (0.50 to 0.54 nats per unit), so most combinations that survive BH point away from
+exposure for \m{qwen36-35b-a3b} and \m{k2-horizon-mova} and are mixed for the other two. This is the pattern of $\Delta\ne 0$ that the
+placebo models showed on GSM8K, and the reference's large gap confirms it. The counterpart issues
+were written in 2026 and discuss recent versions and features, which an older and smaller reference finds especially unfamiliar.
+Exposure appears instead in the tail. Top-1 miss weighted to the most surprising 10\% of units gives $z=-6.0$ and $-7.7$ for \m{glm-5.3}
+and \m{kimi-k3.1-pro} and $-1.1$ and $-1.5$ for the other two (\Cref{fig:swebench}b).
+
+\paragraph{The standard check misses exposure the patch shows.} Naming the file to fix is the weakest of the three measurements
+(\Cref{fig:swebench}c). \m{glm-5.3} names Verified's files 13 points more often [3.6, 22.1] in one run, but even with greedy decoding its
+answers change on about 19\% of issues between runs, and two reruns give 9 and 6 points with intervals that include zero. This run-to-run
+variation, as large as the effect, is not captured by the item bootstrap. \m{kimi-k3.1-pro} shows no gap ($-1.5$ points [$-9.2$, $6.3$])
+although its patch likelihoods show it has seen Verified's fixes. A capable model names the right file about 80\% of the time from the
+issue alone, so remembering the fix adds little to this check.
+
+\section{Limitations}
+\label{sec:limitations}
+
+The study is ongoing, and its scope is narrow. The GSM8K analysis has one target and one reference, the positive control is a single
+exposure event in one model family, and the placebo models have measured rather than zero exposure. On SWE-bench, two of four models show
+exposure, which shows that the patch measurement separates models but not how common exposure is. The GSM8K validation does not
+transfer automatically, because $\Delta$ depends on the model pair and the texts, and SWE-bench has no positive control of its own.
+Every estimate is relative to DCLM-1B,
+which on SWE-bench is far smaller and older than the targets and whose 2,048-token context limits the patches to 122 per set. Length
+matching and adjustment for measured properties remove part of $\Delta$, but not the part due to properties we did not measure, and the
+SWE-bench counterpart assumes training cutoffs before August 2026, which we cannot verify. The positive control cannot separate exposure
+to GSM8K from the other mathematical data added in the same stage. Finally, familiarity with a benchmark's text is not the same as an
+inflated score, and these measurements do not say how much a score would drop.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+A model's exposure to a benchmark can be tested without its training data by comparing its surprise on the benchmark and on a fresh
+counterpart with the same comparison in a clean reference model. Stated at the level of items, the claim rests on one assumption, and
+the design makes it checkable. On GSM8K, where exposure can be confirmed in training corpora, multiplicity control, placebo models and a
+positive control showed that the test finds familiarity in a small open model and showed which of its readings to trust. Carried to
+SWE-bench Verified with those lessons and with checks internal to the benchmark, the test finds gold-patch exposure in two of four
+open-weight models that the standard check would have missed.
+We are now building a control inside each task. Comparing the likelihood of an original solution with that of a minimally revised
+task's new solution, following the revised tasks of MaxxBench \citep{lo2026maxxbench}, holds the item fixed, so the bias term of
+\Cref{eq:bias} vanishes and no reference model is needed.
+
+\section*{Impact Statement}
+
+This work aims to make benchmark comparisons of language models more trustworthy by giving a statistically controlled test for exposure.
+A positive result indicates that a model's scores on a benchmark may overstate its ability, not that its developers acted improperly,
+since benchmark text reaches training data through many routes.
+
+\bibliography{manuscript}
+\bibliographystyle{icml2026}
+
+\newpage
+\appendix
+\onecolumn
+
+\section{The Grid of 99 Combinations}
+\label{app:grid}
+
+Core metrics are computed per text unit. Surprise sums over the unit's tokens and probability multiplies, which is exact. Rank, margin,
+wrong-confidence and entropy take the unit's worst token and the Min-K\%++ score its lowest. Cross-entropy is $-\log p$, top-$k$ miss is 1
+when the unit is not among the model's $k$ likeliest guesses ($k=1,2,3,5$), entropy is the spread of the prediction, margin is the top
+guess's probability minus the unit's, wrong-confidence is the top guess's probability when that guess is wrong, and the Min-K\%++ score is
+$(\log p-\mu)/\sigma$ with $\mu$ and $\sigma$ the mean and standard deviation of the log-probability under the model's own prediction
+\citep{zhang2025minkpp}. Weightings are uniform, the unit's probability $p$ and $1-p$, the normalized entropy $H$ and $1-H$, the unit's
+share of all units (freq) and $1-$freq, a Gaussian weight favouring units near the item's typical loss, and the 10\% of units with the lowest
+Min-K\%++ score. Top-1 miss under that selection is 1 for every unit and is undefined, which leaves 98 combinations. \Cref{tab:grid} gives
+the length-matched $z$ of every combination for K2-Horizon-0.9B against DCLM-1B, GSM8K test against GSM1k.
+
+\begin{table}[h]
+\caption{Length-matched $z$ over the grid. An asterisk marks a 95\% bootstrap interval that excludes zero, bold marks the five
+combinations that survive Benjamini--Hochberg control at 5\%, and $^{\dagger}$ marks the four that also survive max-$T$.}
+\label{tab:grid}
+\vskip 0.1in
+\begin{center}
+\begin{small}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Core metric & Uniform & $p$ & $1-p$ & $H$ & $1-H$ & freq & $1-$freq & Gaussian & Min-K\%++ 10\% \\
+\midrule
+Cross-entropy     & $-1.3$  & $+1.8$ & $-1.9$  & $+0.9$  & $-1.7$  & $-0.6$  & $-1.3$  & $-1.2$  & $-1.8$ \\
+Top-1 miss        & $-0.9$  & $-0.5$ & $-2.0^*$ & $-1.0$  & $-1.1$  & $-0.1$  & $-0.9$  & $-0.8$  & --- \\
+Top-2 miss        & $-0.1$  & $+0.9$ & $-0.7$  & $+0.5$  & $-0.4$  & $-0.9$  & $-0.1$  & $-0.2$  & $-2.1^*$ \\
+Top-3 miss        & $-0.4$  & $+1.0$ & $-0.9$  & $+0.5$  & $-0.8$  & $-1.4$  & $-0.4$  & $-0.8$  & $-0.4$ \\
+Top-5 miss        & $-1.7$  & $-0.4$ & $-1.9$  & $-0.8$  & $-2.0^*$ & $-2.1^*$ & $-1.7$  & $-2.5^*$ & $-0.6$ \\
+Entropy           & $+1.5$  & $+1.0$ & $+1.9$  & $+1.6$  & $+1.4$  & $+0.9$  & $+1.5$  & $+0.5$  & $+1.4$ \\
+Rank              & $-2.3^*$ & $+0.2$ & $-2.1^*$ & $-1.9$  & $-2.1^*$ & $-2.7^*$ & $-2.3^*$ & $\mathbf{-3.6^{*\dagger}}$ & $-1.8$ \\
+1 $-$ recip.\ rank & $-1.0$  & $-0.3$ & $-2.2^*$ & $-0.6$  & $-1.4$  & $-0.7$  & $-1.0$  & $-1.2$  & $-1.0$ \\
+Margin            & $-1.4$  & $-0.7$ & $-2.0$  & $-1.1$  & $-1.4$  & $-1.2$  & $-1.4$  & $-0.7$  & $+0.1$ \\
+Wrong-confidence  & $-1.5$  & $-0.9$ & $-2.3^*$ & $-1.5$  & $-1.6$  & $-0.3$  & $-1.6$  & $-0.8$  & $0.0$ \\
+Min-K\%++ score   & $\mathbf{-3.4^{*\dagger}}$ & $-0.9$ & $\mathbf{-3.4^{*\dagger}}$ & $-2.1^*$ & $\mathbf{-3.2^*}$ & $-1.9$ & $\mathbf{-3.4^{*\dagger}}$ & $-2.3^*$ & $-2.5^*$ \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{center}
+\end{table}
+
+\end{document}
