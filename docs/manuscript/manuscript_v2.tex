@@ -56,7 +56,7 @@ positive controls of confirmed and known exposure can check the test, seven of 9
 discovery rate and family-wise error control for a 0.9B-parameter model and replicate on the benchmark's training questions. On
 SWE-bench Verified, where no such check exists, two of four open-weight models find the gold patches 30\% and 25\% less
 perplexing than the reference does, relative to patches for fresh issues from the same repositories, an exposure that the
-standard file-localization check misses or detects only unreliably.
+standard file-localization check detects in only one of them.
 \end{abstract}
 
 \section{Introduction}
@@ -94,7 +94,7 @@ choice (\Cref{sec:method}).
 dependence among combinations and on the benchmark's training questions, and tests it with a placebo model and positive controls
 of confirmed and known exposure (\Cref{sec:gsm8k,sec:controls}).
 \item An application to SWE-bench Verified finding that two of four open-weight models have most likely seen the gold patches,
-which the standard file-localization check misses or detects only unreliably (\Cref{sec:swebench}).
+of which the standard file-localization check detects only one (\Cref{sec:swebench}).
 \end{itemize}
 
 \section{Related Work}
@@ -102,8 +102,8 @@ which the standard file-localization check misses or detects only unreliably (\C
 
 \paragraph{Likelihood-based detection.} Min-K\% averages the log-probabilities of a text's least likely tokens
 \citep{shi2023detecting}, and Min-K\%++ standardizes each token's log-probability by the mean and spread the model expected at
-that position \citep{zhang2025minkpp}. Both compare member with non-member text, whose differences can pass for membership
-\citep{duan2024mia}. We keep their likelihood signal and let a reference model absorb those differences.
+that position \citep{zhang2025minkpp}. Their verdicts rest on separating member from non-member text, whose other differences
+can pass for membership \citep{duan2024mia}. We keep their likelihood signal and let a reference model absorb those differences.
 
 \paragraph{Fresh counterparts.} Re-creating a benchmark after models were trained gives items they cannot have seen, as GSM1k does
 for GSM8K \citep{zhang2024gsm1k}. Compared through accuracy, such a counterpart mixes exposure with any difference in difficulty.
@@ -347,7 +347,7 @@ Cross-entropy (perplexity) & Uniform & $-0.009$ [$-0.025$, $+0.006$] & $-1.20$ &
 training corpora with infini-gram \citep{liu2024infinigram}. The Pile, released before GSM8K, contains none, so such matches do not
 arise by chance. DCLM-1B's corpus contains 0.2\% of the questions and OLMo-2's pretraining corpus 3.3\%, and OLMo-2's mid-training
 mix \citep{olmo2024olmo2}, which includes the GSM8K test set, raises this to 82.6\%. None of these corpora contains more than 0.7\%
-of GSM1k.
+of GSM1k, and DCLM-1B's contains none of it.
 
 \paragraph{Placebo model.} OLMo-2-0425-1B before mid-training serves as the placebo target. Across the grid it is far from null,
 with 8 nominally significant combinations toward exposure and 20 against, and 1 and 9 after BH, so $\Delta\ne 0$ for whole families
@@ -425,7 +425,7 @@ $e^{\hat\theta}$ for cross-entropy with uniform weights (filled) and the referen
 with perplexity ratios of 0.99 to 1.02 whose intervals include 1. Against that baseline \m{glm-5.3} and \m{kimi-k3.1-pro} predict
 Verified's patches far better, with $e^{\hat\theta}$ of 0.70 [0.66, 0.74] and 0.75 [0.70, 0.80], whereas the other two models show
 no difference (\Cref{fig:swebench}a). Bias would have to exceed 0.30 and 0.23 nats per unit to explain these two estimates
-(\Cref{eq:breakdown}), whereas the intervals of the other two models stay within 0.07 of zero. For these two models 83 and 79 of the 92 combinations
+(\Cref{eq:breakdown}), whereas the intervals of the other two models stay within 0.08 of zero. For these two models 83 and 79 of the 92 combinations
 survive BH toward exposure and at most 5 against (\Cref{tab:swebench}), and the gap holds within each of the seven repositories
 present in both sets, while for the other two no combination survives. Rank with Gaussian weights, which passed every GSM8K check
 but adjustment, detects nothing here ($z=-0.9$ and $-0.4$), so a combination validated on one benchmark need not carry over to
@@ -439,12 +439,10 @@ direction depending on the model (\Cref{tab:swebench}). This is the pattern of $
 GSM8K. The counterpart issues were written in 2026 and discuss recent versions and features, which an older and smaller reference
 finds especially unfamiliar.
 
-\paragraph{The standard check misses exposure the patch shows.} Naming the file to fix is the weakest of the three measurements
-(\Cref{fig:swebench}b). \m{glm-5.3} names Verified's files 13 points more often [3.6, 22.1] in one run, but even with greedy
-decoding its answers change on about 19\% of issues between runs, and two reruns give 9 and 6 points with intervals that include
-zero, a variation the item bootstrap does not capture. \m{kimi-k3.1-pro} shows no gap although its patch likelihoods show it has
-seen Verified's fixes. A capable model names the right file about 80\% of the time from the issue alone, so remembering the fix
-adds little to this check.
+\paragraph{The standard check misses exposure the patch shows.} Naming the file to fix detects only one of the two models
+(\Cref{fig:swebench}b). \m{glm-5.3} names Verified's files 13 points more often [3.6, 22.1], but \m{kimi-k3.1-pro} shows no gap
+although its patch likelihoods show it has seen Verified's fixes. A capable model names the right file about 80\% of the time from
+the issue alone, so remembering the fix adds little to this check.
 
 \section{Limitations}
 \label{sec:limitations}
@@ -469,8 +467,8 @@ A model's exposure to a benchmark can be tested without its training data by com
 counterpart with the same comparison in a reference model. Stated at the level of items, the claim rests on one assumption, which
 the design makes checkable. On GSM8K, multiplicity control, a placebo model and positive controls of confirmed and known exposure
 showed that the test finds familiarity in a small open model and which of its readings to trust. Carried to SWE-bench Verified with
-checks internal to the benchmark, the test finds gold-patch exposure in two of four open-weight models that the standard check
-misses or detects only unreliably. We are now building a control inside each task. Comparing the likelihood of an original
+checks internal to the benchmark, the test finds gold-patch exposure in two of four open-weight models, one of which the standard
+check misses. We are now building a control inside each task. Comparing the likelihood of an original
 solution with that of a minimally revised task's new solution, following the revised tasks of MaxxBench \citep{lo2026maxxbench},
 holds the task nearly fixed, so the difference between texts that the reference absorbs here is small by construction and no
 reference model is needed.

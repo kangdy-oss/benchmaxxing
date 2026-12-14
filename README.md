@@ -27,7 +27,7 @@ split reaches the test split.
 **Application to SWE-bench Verified.** Against patches for issues filed since August 2026 in the same repositories, two of
 four open-weight models find Verified's gold patches 30% and 25% less perplexing than the reference does, while the
 reference finds both sets equally predictable and most of the 92 computable combinations agree. The standard
-file-localization check misses one of these models and detects the other only unreliably.
+file-localization check detects only one of these models.
 
 ![SWE-bench Verified against a fresh counterpart](docs/manuscript/fig_swebench_v2.png)
 
