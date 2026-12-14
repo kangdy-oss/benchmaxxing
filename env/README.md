@@ -44,7 +44,27 @@ uv venv -p 3.12 .venv-plot
 uv pip install --python .venv-plot/bin/python -r env/requirements-plot.lock.txt
 ```
 
-## 4. Porting to another machine / GPU
+## 4. Rebuild the training environment (CUDA GPU)
+
+The known-dose checkpoints (manuscript, Appendix B) were trained with `scripts/train_continued.py` on one
+NVIDIA A40 (48 GB), in a `.venv` built as below. `env/requirements-greatlakes.lock.txt` records the versions
+this produced, including torch's CUDA 13.0 build.
+
+```bash
+uv venv -p 3.12 .venv
+uv pip install --python .venv/bin/python torch==2.14.0
+uv pip install --python .venv/bin/python -e scripts/stubs/xformers
+uv pip install --python .venv/bin/python --no-deps \
+  "open_lm @ git+https://github.com/mlfoundations/open_lm.git@9bb92ef1689333534b7057942a20d18a46d1fa52"
+uv pip install --python .venv/bin/python transformers==4.57.6 huggingface-hub==0.36.2 tokenizers==0.22.2 \
+  safetensors==0.8.0 numpy==2.5.3 pandas==3.0.6 pyarrow==25.0.1
+```
+
+`scripts/greatlakes/calibration.sbatch` runs the training under Slurm (set its account first), and
+`scripts/greatlakes/score_checkpoint.sh` copies one checkpoint back and scores it with `.venv-dclm`, as DCLM-1B
+itself is scored.
+
+## 5. Porting to another machine / GPU
 
 1. **Device**: leave `"device": "auto"` in the model configs (resolves cuda → mps → cpu), or set it
    explicitly. Each run prints `device_requested` and `device_used`; record the latter with results.
@@ -53,7 +73,7 @@ uv pip install --python .venv-plot/bin/python -r env/requirements-plot.lock.txt
    `"attn_impl": "torch_attn"` in `configs/dclm_1b.json` to reproduce these numbers. If you switch to
    xformers attention, report the difference rather than silently replacing the numbers.
 
-## 5. Never change silently
+## 6. Never change silently
 
 Changing any of these invalidates comparisons with existing results. Change them only deliberately, and
 record the change:

@@ -1,0 +1,9 @@
+{
+  "report": "results/calibration/ep3/grid_section_unused.md",
+  "target": "TRI-ML/DCLM-1B+gsm8k-train-ep3",
+  "reference": "TRI-ML/DCLM-1B",
+  "panel": [
+    {"model_id": "TRI-ML/DCLM-1B", "label": "DCLM-1B", "short": "DCLM"},
+    {"model_id": "TRI-ML/DCLM-1B+gsm8k-train-ep3", "label": "DCLM-1B+gsm8k-train-ep3", "short": "ep3"}
+  ]
+}

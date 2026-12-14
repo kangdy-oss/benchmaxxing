@@ -15,12 +15,15 @@
   ],
   "verified_items": 255,
   "control_items": 244,
-  "matched_per_set": 210,
+  "effective_items": [
+    238,
+    238
+  ],
   "bootstrap": {
     "seed": 20260917,
     "n": 10000
   },
-  "date": "2026-11-16T14:22:53.581886+00:00",
+  "date": "2026-12-12T21:38:41.785379+00:00",
   "packages": {
     "python": "3.12.14",
     "numpy": "2.5.3",

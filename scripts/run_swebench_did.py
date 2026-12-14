@@ -5,8 +5,8 @@
 T is a lab-server model scored by scripts/run_sglang_topk.py (top-k log-probs, two tail
 scenarios A and B); R is the reference scored on the Mac with its full vocabulary
 (scripts/run_scoring.py). Same calibration as the GSM grid: both models on the text units they
-share, decile length matching on the issue's bytes, 10,000 bootstrap resamples, a combination
-significant when its 95% interval excludes zero.
+share, length balanced by reweighting within deciles of the item's bytes (metrics/calibration.py),
+10,000 bootstrap resamples, a combination significant when its 95% interval excludes zero.
 
 Three rules specific to these runs, fixed before any comparison was computed:
   * Verified is restricted to its GitHub repositories: Django's tasks come from Trac in a form
@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 from metrics import proxy_grid as pg  # noqa: E402
-from metrics.calibration import BOOTSTRAP_SEED, N_BOOTSTRAP, length_matched_indices  # noqa: E402
+from metrics.calibration import BOOTSTRAP_SEED, N_BOOTSTRAP, balance, length_bins  # noqa: E402
 from run_proxy_grid import did_columns  # noqa: E402
 
 RUNS, OUT = ROOT / "results" / "runs", ROOT / "results" / "api_runs"
@@ -113,26 +113,29 @@ def main() -> None:
         for b in sets:  # items that lost every unit to the cut drop out of both models
             assert (G[b][0].index == G[b][1].index).all(), b
         nb_b, nb_c = (G[b][0].n_bytes.to_numpy(float) for b in sets)
-        kb, kc = length_matched_indices(nb_b, nb_c)
+        bins = length_bins(nb_b, nb_c)
+        wb, wc = (w[0] for w in balance(np.ones((1, len(nb_b))), np.ones((1, len(nb_c))), bins))
         (Tb, Rb), (Tc, Rc) = ([g[pg.COMBOS].to_numpy(float) for g in G[b]] for b in sets)
         for name, x in (("Tb", Tb), ("Rb", Rb), ("Tc", Tc), ("Rc", Rc)):
             assert not np.isnan(x).any(), f"{sc}: NaN per-item scores in {name}"
-        did = did_columns(sc, (Tb - Rb)[kb], (Tc - Rc)[kc])
+        did = did_columns(sc, Tb - Rb, Tc - Rc, bins)
         rows[f"DiD_{sc}"], rows[f"z_{sc}"] = did[f"matched__{sc}"], did[f"matched_z__{sc}"]
         rows[f"sig_{sc}"] = did[f"significant__{sc}"]
-        rows[f"T_term_{sc}"] = Tb[kb].mean(0) - Tc[kc].mean(0)
+        rows[f"T_term_{sc}"] = wb @ Tb - wc @ Tc
         if sc == "A":  # the reference does not depend on the scenario
-            r = did_columns("R", Rb[kb], Rc[kc])
+            r = did_columns("R", Rb, Rc, bins)
             rows["R_term"], rows["R_term_z"] = r["matched__R"], r["matched_z__R"]
-            # the matched means behind the terms (the target's under A), for the figures
-            rows["T_verified"], rows["T_control"] = Tb[kb].mean(0), Tc[kc].mean(0)
-            rows["R_verified"], rows["R_control"] = Rb[kb].mean(0), Rc[kc].mean(0)
-            # and the per-item scores those means average: T__<combo>, R__<combo>, matched or not
+            # the length-balanced means behind the terms (the target's under A), for the figures
+            rows["T_verified"], rows["T_control"] = wb @ Tb, wc @ Tc
+            rows["R_verified"], rows["R_control"] = wb @ Rb, wc @ Rc
+            # and the per-item scores those means average, T__<combo> and R__<combo>, with each
+            # item's length and weight (weights sum to 1 within a set)
             per_item = pd.concat([
                 G[b][0][pg.COMBOS].add_prefix("T__").join(G[b][1][pg.COMBOS].add_prefix("R__"))
-                .assign(set=b, matched=np.isin(np.arange(len(G[b][0])), k))
-                for b, k in zip(sets, (kb, kc))])
-            counts = {"verified_items": len(vb), "control_items": len(vc), "matched_per_set": len(kb)}
+                .assign(set=b, n_bytes=G[b][0].n_bytes, weight=w)
+                for b, w in zip(sets, (wb, wc))])
+            counts = {"verified_items": len(vb), "control_items": len(vc),
+                      "effective_items": [round(1 / (w**2).sum()) for w in (wb, wc)]}
 
     t = pd.DataFrame(rows, index=pg.COMBOS)
     t.insert(0, "weighting", [c.split("__")[1] for c in t.index])

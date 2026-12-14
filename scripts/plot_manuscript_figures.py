@@ -5,24 +5,26 @@ ICML asks for no titles inside the graphic (the caption below does that job), fo
 New Roman embedded as TrueType, and widths are the ICML text width (6.75 in). Every quantity drawn
 carries its uncertainty, and the script prints the statistics the captions quote.
 
-Figure 1, GSM8K: (a) the 98 defined combinations sorted by z, with the rejection regions of the 95%
-interval, Benjamini-Hochberg and max-T (critical values from results/multiplicity_summary.csv,
-written by scripts/run_multiplicity.py); (b) each combination's z on GSM8K test vs GSM1k (where the
-20 were selected) against GSM8K train vs GSM1k (training questions the selection never saw, same GSM1k).
+Significance follows the manuscript's one rule: |z| > 1.96 with z = estimate / bootstrap sd, and
+intervals of DiD estimates are estimate +- 1.96 sd.
+
+Figure 1, GSM8K: each combination's length-balanced z on the grid of core metrics x weightings, (a) GSM8K
+test vs GSM1k (where they were selected) and (b) GSM8K train vs GSM1k (training questions the selection never
+saw, same GSM1k). Colors step at |z| = 1.96 and at the critical values of Benjamini-Hochberg and max-T (from
+results/multiplicity_summary.csv, written by scripts/run_multiplicity.py); in (b) the same steps are only a scale.
 
 Figure 2, SWE-bench Verified against the fresh counterpart, four lab-server models: (a) the gold-patch
-surprise gap of each model and of the reference, with 95% bootstrap intervals; (b) the share of issues
-recalled, with Wilson intervals and Fisher's exact test; (c) the file-localization accuracy gap with its
-95% bootstrap interval. Reads what scripts/run_swebench_did.py and scripts/run_localization.py write to
-results/api_runs/.
+DiD estimate for cross-entropy x uniform on the perplexity-ratio scale, exp(estimate), and the reference's
+own ratio, with 95% intervals; (b) the file-localization accuracy gap with its 95% bootstrap interval.
+Reads what
+scripts/run_swebench_did.py and scripts/run_localization.py write to results/api_runs/.
 
-v1 of the manuscript (manuscript.tex) is frozen with the figure files it was built with.
+v1 of the manuscript (manuscript.tex) is frozen with the figure files it was built with. Earlier versions of
+both figures, and the code that draws them, are in docs/manuscript/archive/.
 
     .venv-plot/bin/python scripts/plot_manuscript_figures.py
 """
 
-import sys
-from math import comb, sqrt
 from pathlib import Path
 
 import matplotlib
@@ -31,18 +33,27 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib import colors  # noqa: E402
+from matplotlib.ticker import NullFormatter  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-from metrics.calibration import BOOTSTRAP_SEED, N_BOOTSTRAP  # noqa: E402
 
+Z95 = 1.959964
 RES, API = ROOT / "results", ROOT / "results" / "api_runs"
 OUT = ROOT / "docs" / "manuscript"
 TARGET = "K2-Horizon-0.9B"
 MODELS = ["glm-5.3", "kimi-k3.1-pro", "qwen36-35b-a3b", "k2-horizon-mova"]
-BLUE, ORANGE, GRAY = "#1f77b4", "#ff7f0e", "#7f7f7f"  # matplotlib's default cycle
-HITS = 0.10  # an issue counts as recalled when over 10% of its most surprising tenth is guessed first
+BLUE, GRAY = "#1f77b4", "#7f7f7f"  # matplotlib's default cycle
+METRICS = [("cross_entropy", "Cross-entropy"), ("top1_miss", "Top-1 miss"), ("top2_miss", "Top-2 miss"),
+           ("top3_miss", "Top-3 miss"), ("top5_miss", "Top-5 miss"), ("entropy", "Entropy"), ("rank", "Rank"),
+           ("one_minus_rr", "1 $-$ recip. rank"), ("margin", "Margin"), ("wrong_conf", "Wrong-confidence"),
+           ("minkpp_score", "Min-K%++ score")]
+WEIGHTS = [("uniform", "Uniform"), ("probability", "$p$"), ("expert_disagreement", "$1-p$"), ("entropy", "$H$"),
+           ("inverse_entropy", "$1-H$"), ("frequency", "freq"), ("inverse_frequency", "$1-$freq"),
+           ("gaussian_nll", "Gaussian"), ("min_k_pp_10", "Lowest 10%")]
+# ColorBrewer RdBu, 7 classes: red toward exposure, blue against, white where |z| <= 1.96
+STEPS = colors.ListedColormap(["#b2182b", "#ef8a62", "#fddbc7", "#f7f7f7", "#d1e5f0", "#67a9cf", "#2166ac"])
+STEPS.set_bad("0.85")
 
 plt.rcParams.update({
     "font.family": "serif", "font.serif": ["Times New Roman"], "mathtext.fontset": "stix",
@@ -68,164 +79,105 @@ def spearman(x: np.ndarray, y: np.ndarray) -> float:
 
 
 def figure_gsm8k() -> None:
-    g = pd.read_csv(RES / "proxy_grid_summary.csv").dropna(subset=[f"z__{TARGET}"])
-    z = g[f"z__{TARGET}"].to_numpy()
-    crit = pd.read_csv(RES / "multiplicity_summary.csv").set_index("method").critical_abs_z
-    cut = {"bh": crit["Benjamini-Hochberg"], "maxt": crit["max-T (Westfall-Young)"]}
-    nominal = g[f"significant__{TARGET}"].to_numpy(bool)  # 95% percentile interval excludes zero
-    bh = np.abs(z) >= cut["bh"]
+    g = pd.read_csv(RES / "proxy_grid_summary.csv").set_index("combo")[f"z__{TARGET}"]
     t = pd.read_csv(RES / "train_grid_summary.csv")
-    zt = t[t.comparison == "GSM8K train vs GSM1k"].set_index("combo")["matched_z"].reindex(g["combo"]).to_numpy()
+    t = t[t.comparison == "GSM8K train vs GSM1k"].set_index("combo")["matched_z"]
+    crit = pd.read_csv(RES / "multiplicity_summary.csv").set_index("method").critical_abs_z
+    bh, maxt = crit["Benjamini-Hochberg"], crit["max-T (Westfall-Young)"]
 
-    styles = [(~nominal, dict(marker="o", ms=3, color=GRAY, alpha=0.55, mec="none")),
-              (nominal & ~bh, dict(marker="o", ms=3.4, color=BLUE, mfc="white", mew=0.8)),
-              (bh, dict(marker="o", ms=3.8, color=BLUE, mec="none"))]
-    lines = [(-1.96, ":", "95% CI excludes 0"), (-cut["bh"], "--", "Benjamini–Hochberg (FDR 5%)"),
-             (-cut["maxt"], "-.", "max-$T$ (FWER 5%)")]
+    def cells(s: pd.Series) -> np.ndarray:  # core metrics x weightings, NaN where undefined
+        return np.array([[s.get(f"{m}__{w}", np.nan) for w, _ in WEIGHTS] for m, _ in METRICS], dtype=float)
 
-    fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 2.15), gridspec_kw={"wspace": 0.27})
-    s = np.argsort(z)
-    x = np.arange(1, len(z) + 1)
-    for mask, kw in styles:
-        a.plot(x[mask[s]], z[s][mask[s]], ls="", **kw)
-    for y, ls, _ in lines:
-        a.axhline(y, color="k", lw=0.7, ls=ls)
-    a.axhline(0, color="0.4", lw=0.5)
-    a.set_xlim(0, len(z) + 1)
-    a.set_xticks([1, 25, 50, 75, len(z)])
-    a.set_ylim(-4.0, 2.5)
-    a.set_xlabel("Metric combination (sorted by $z$)")
-    a.set_ylabel("$z$, GSM8K test vs. GSM1k")
-    grid(a, "y")
-    panel(a, "(a)", -0.27)
+    def tiers(v: np.ndarray) -> np.ndarray:  # -3..3: |z| > 1.96, then the BH and max-T critical values
+        a = np.nan_to_num(np.abs(v))
+        k = np.where(a >= maxt, 3, np.where(a >= bh, 2, np.where(a > Z95, 1, 0)))
+        return np.where(np.isnan(v), np.nan, np.sign(v) * k)
 
-    for mask, kw in styles:
-        b.plot(z[mask], zt[mask], ls="", **kw)
-    b.axvline(-1.96, color="k", lw=0.7, ls=":")
-    b.axhline(-1.96, color="k", lw=0.7, ls=":")
-    b.axhline(0, color="0.4", lw=0.5)
-    b.axvline(0, color="0.4", lw=0.5)
-    b.set_xlim(-4.0, 2.5)
-    b.set_ylim(-12.8, 4.5)
-    b.set_yticks([-12, -8, -4, 0, 4])
-    b.set_xlabel("$z$, GSM8K test vs. GSM1k (selection)")
-    b.set_ylabel("$z$, GSM8K train vs. GSM1k")
-    grid(b)
-    panel(b, "(b)", -0.27)
+    z, zt = cells(g), cells(t)
+    fig, axes = plt.subplots(1, 2, figsize=(6.75, 2.8), sharey=True, gridspec_kw={"wspace": 0.05})
+    for ax, v, label, marks in ((axes[0], z, "(a)", True), (axes[1], zt, "(b)", False)):
+        im = ax.imshow(tiers(v), cmap=STEPS, norm=colors.BoundaryNorm(np.arange(-3.5, 4.5), STEPS.N), aspect="auto")
+        for (i, j), x in np.ndenumerate(v):
+            s = "–" if np.isnan(x) else "0.0" if round(x, 1) == 0 else f"{x:+.1f}".replace("-", "−")
+            bold = marks and abs(x) >= bh  # (a) only: the corrections were made for the selection comparison
+            ax.text(j, i, s + ("†" if bold and abs(x) >= maxt else ""), ha="center", va="center", fontsize=6.3,
+                    fontweight="bold" if bold else "normal", color="white" if abs(x) >= maxt else "black")
+        ax.set_xticks(range(len(WEIGHTS)), [w for _, w in WEIGHTS], rotation=45, ha="right", rotation_mode="anchor")
+        ax.set_yticks(range(len(METRICS)), [m for _, m in METRICS])
+        ax.set_xticks(np.arange(-0.5, len(WEIGHTS)), minor=True)
+        ax.set_yticks(np.arange(-0.5, len(METRICS)), minor=True)
+        ax.grid(which="minor", color="white", lw=0.6)
+        ax.tick_params(which="both", length=0)
+        for side in ax.spines.values():
+            side.set_visible(False)
+        panel(ax, label, -0.27)
+    cb = fig.colorbar(im, ax=axes, fraction=0.025, pad=0.015)
+    edges, names = [-maxt, -bh, -Z95, Z95, bh, maxt], ["max-$T$", "BH", "", "", "BH", "max-$T$"]
+    cb.set_ticks(np.arange(-2.5, 3.0), labels=[f"{e:+.2f}".replace("-", "−") + f" {n}".rstrip() for e, n in zip(edges, names)])
+    cb.set_label("$z$ (negative: toward exposure)", fontsize=7.5)
+    cb.ax.tick_params(labelsize=6.5, length=2)
 
-    n_bh, n_nom = int(bh.sum()), int(nominal.sum())
-    marks = [Line2D([], [], ls="", **kw) for _, kw in styles[::-1]]
-    mark_labels = [f"Survives BH ({n_bh})", f"CI excludes 0 only ({n_nom - n_bh})", f"Not significant ({len(z) - n_nom})"]
-    rules = [Line2D([], [], color="k", lw=0.7, ls=ls) for _, ls, _ in lines]
-    # matplotlib fills legend columns first: interleave so markers form the top row, rules the bottom
-    handles = [h for pair in zip(marks, rules) for h in pair]
-    labels = [lab for pair in zip(mark_labels, [lab for _, _, lab in lines]) for lab in pair]
-    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.93), ncol=3, columnspacing=1.2,
-               handletextpad=0.4, borderpad=0.4)
-    sel = nominal
-    rep = int((sel & (zt < -1.96)).sum())
-    print(f"Figure 1: {n_nom} nominal, {n_bh} BH; {rep} of {n_nom} replicate (z < -1.96 on train); "
-          f"Spearman(test z, train z) over {len(z)} = {spearman(z, zt):.2f}; "
-          f"survivors' train z {np.round(zt[bh], 1).tolist()}")
+    zn, ztn = np.nan_to_num(z), np.nan_to_num(zt)  # an undefined cell counts as not significant
+    toward, against = zn < -Z95, zn > Z95
+    both = ~np.isnan(z) & ~np.isnan(zt)
+    print(f"Figure 1: {toward.sum()} toward and {against.sum()} against exposure with |z| > 1.96, "
+          f"{(np.abs(zn) >= bh).sum()} BH, {(np.abs(zn) >= maxt).sum()} max-T; again on train, "
+          f"{(toward & (ztn < -Z95)).sum()} of the {toward.sum()} and {(against & (ztn > Z95)).sum()} of the "
+          f"{against.sum()}; Spearman(test z, train z) over {both.sum()} = {spearman(z[both], zt[both]):.2f}; "
+          f"undefined cells {np.isnan(z).sum()} (a), {np.isnan(zt).sum()} (b)")
     save(fig, "fig_gsm8k_v2")
 
 
 def did(model: str, measurement: str) -> tuple[pd.Series, pd.DataFrame]:
     stem = API / f"{model}__{measurement}__did_vs_TRI-ML_DCLM-1B"
-    per_item = pd.read_csv(f"{stem}__per_item.csv")
-    return pd.read_csv(f"{stem}.csv").set_index("combo"), per_item[per_item.matched]
-
-
-def gap_ci(p: pd.DataFrame, col: str, sets: tuple[str, str], rng) -> tuple[float, float, float]:
-    """Verified-minus-counterpart mean of col with a 95% percentile bootstrap interval, items
-    resampled within each set."""
-    v, c = (p.loc[p.set == s, col].to_numpy(float) for s in sets)
-    point = v.mean() - c.mean()
-    bv = rng.multinomial(len(v), np.full(len(v), 1 / len(v)), size=N_BOOTSTRAP) @ v / len(v)
-    bc = rng.multinomial(len(c), np.full(len(c), 1 / len(c)), size=N_BOOTSTRAP) @ c / len(c)
-    lo, hi = np.percentile(bv - bc, (2.5, 97.5))
-    return point, lo, hi
-
-
-def wilson(k: int, n: int, zc: float = 1.959964) -> tuple[float, float]:
-    ph, d = k / n, 1 + zc**2 / n
-    mid, half = (ph + zc**2 / (2 * n)) / d, zc * sqrt(ph * (1 - ph) / n + zc**2 / (4 * n**2)) / d
-    return mid - half, mid + half
-
-
-def fisher_two_sided(a: int, b: int, c: int, d: int) -> float:
-    """Fisher's exact test for [[a, b], [c, d]]: sum of the hypergeometric probabilities no larger
-    than the observed table's."""
-    r1, c1, n = a + b, a + c, a + b + c + d
-    pr = lambda x: comb(c1, x) * comb(n - c1, r1 - x) / comb(n, r1)  # noqa: E731
-    obs = pr(a)
-    return float(sum(pr(x) for x in range(max(0, r1 - (n - c1)), min(r1, c1) + 1) if pr(x) <= obs * (1 + 1e-9)))
+    return pd.read_csv(f"{stem}.csv").set_index("combo"), pd.read_csv(f"{stem}__per_item.csv")
 
 
 def figure_swebench() -> None:
-    fig, (a, b, c) = plt.subplots(1, 3, figsize=(6.75, 1.95), sharey=True, gridspec_kw={"wspace": 0.12})
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 1.95), sharey=True, gridspec_kw={"wspace": 0.12})
     y = np.arange(len(MODELS))
-    h = 0.36
-    rng = np.random.default_rng(BOOTSTRAP_SEED)
     eb = dict(ecolor="k", elinewidth=0.7, capthick=0.7)
 
-    # (a) gold patch: Verified-minus-counterpart surprise reduction, target and reference
-    print("Figure 2a, surprise reduction on Verified (nats/unit) [95% CI], target / reference:")
-    gaps = []
+    # (a) gold patch, cross-entropy on the perplexity-ratio scale: exp of the DiD estimate (the target's
+    # Verified / counterpart ratio over the reference's) and of the reference's own gap, each with
+    # exp(estimate +- 1.96 sd), sd = estimate / z
+    print("Figure 2a, gold patch, cross-entropy x uniform, exp(DiD) [95% CI] / reference's ratio [95% CI]:")
+    est = []
     for mdl in MODELS:
-        summ, p = did(mdl, "swebench_verified_patch")
-        sets = ("swebench_verified_patch", "swebench_control_patch")
-        tg, rg = (gap_ci(p, f"{w}__cross_entropy__uniform", sets, rng) for w in ("T", "R"))
-        assert np.isclose(tg[0], summ.loc["cross_entropy__uniform", "T_term_A"], atol=1e-4)  # per-item CSV keeps 6 digits
-        assert np.isclose(rg[0], summ.loc["cross_entropy__uniform", "R_term"], atol=1e-4)
-        gaps.append([-tg[0], -tg[2], -tg[1], -rg[0], -rg[2], -rg[1]])  # reduction = minus the gap
-        print(f"  {mdl:16s} {-tg[0]:.3f} [{-tg[2]:.3f}, {-tg[1]:.3f}] / {-rg[0]:.3f} [{-rg[2]:.3f}, {-rg[1]:.3f}]")
-    g = np.array(gaps)
-    a.barh(y - h / 2, g[:, 0], h, color=BLUE, label="Target model",
-           xerr=[g[:, 0] - g[:, 1], g[:, 2] - g[:, 0]], error_kw=eb)
-    a.barh(y + h / 2, g[:, 3], h, color=GRAY, label="Reference (DCLM-1B)",
-           xerr=[g[:, 3] - g[:, 4], g[:, 5] - g[:, 3]], error_kw=eb)
-    a.axvline(0, color="0.4", lw=0.5)
-    a.set_xlim(-0.12, 0.5)
-    a.set_xlabel("Surprise reduction on Verified (nats/unit)")
+        r = did(mdl, "swebench_verified_patch")[0].loc["cross_entropy__uniform"]
+        assert np.isclose(r.DiD_A, r.DiD_B)  # cross-entropy does not depend on the tail assumption
+        est.append([[r.DiD_A, r.DiD_A / r.z_A], [r.R_term, r.R_term / r.R_term_z]])
+    e = np.array(est)  # (model, DiD or reference, estimate or sd)
+    ratio, lo, hi = np.exp(e[..., 0]), np.exp(e[..., 0] - Z95 * e[..., 1]), np.exp(e[..., 0] + Z95 * e[..., 1])
+    for mdl, r_, l_, h_ in zip(MODELS, ratio, lo, hi):
+        print(f"  {mdl:16s} {r_[0]:.3f} [{l_[0]:.3f}, {h_[0]:.3f}] / {r_[1]:.3f} [{l_[1]:.3f}, {h_[1]:.3f}]")
+    a.errorbar(ratio[:, 0], y - 0.14, xerr=[ratio[:, 0] - lo[:, 0], hi[:, 0] - ratio[:, 0]], fmt="o", ms=3.8,
+               color=BLUE, label=r"DiD, $e^{\hat\theta}$", ecolor=BLUE, elinewidth=0.8, capthick=0.8)
+    a.errorbar(ratio[:, 1], y + 0.14, xerr=[ratio[:, 1] - lo[:, 1], hi[:, 1] - ratio[:, 1]], fmt="o", ms=3.4,
+               color=GRAY, mfc="white", mew=0.8, label="Reference alone", ecolor=GRAY, elinewidth=0.8, capthick=0.8)
+    a.axvline(1, color="0.4", lw=0.6)
+    a.set_xscale("log")
+    a.set_xlim(0.62, 1.16)
+    a.set_xticks([0.7, 0.8, 0.9, 1.0, 1.1], ["0.7", "0.8", "0.9", "1", "1.1"])
+    a.xaxis.set_minor_formatter(NullFormatter())
+    a.set_xlabel("Perplexity ratio, Verified / counterpart")
     a.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, handlelength=1.2, columnspacing=0.8)
     a.set_yticks(y, MODELS)
     a.invert_yaxis()
     grid(a, "x")
     panel(a, "(a)", -0.31)
 
-    # (b) issue text: share of issues whose most surprising tenth the model still guesses first
-    print("Figure 2b, issues recalled, Verified / counterpart of 210, Fisher exact p:")
-    col, shares = "T__top1_miss__min_k_pp_10", []
-    for mdl in MODELS:
-        p = did(mdl, "swebench_verified")[1]
-        k = [int(((1 - p.loc[p.set == s, col]) > HITS).sum()) for s in ("swebench_verified", "swebench_control")]
-        n = [int((p.set == s).sum()) for s in ("swebench_verified", "swebench_control")]
-        pv = fisher_two_sided(k[0], n[0] - k[0], k[1], n[1] - k[1])
-        print(f"  {mdl:16s} {k[0]} / {k[1]} (n {n[0]}, {n[1]}), p = {pv:.2g}")
-        shares.append([100 * k[0] / n[0], *(100 * w for w in wilson(k[0], n[0])),
-                       100 * k[1] / n[1], *(100 * w for w in wilson(k[1], n[1]))])
-    s = np.array(shares)
-    b.barh(y - h / 2, s[:, 0], h, color=ORANGE, label="Verified", xerr=[s[:, 0] - s[:, 1], s[:, 2] - s[:, 0]], error_kw=eb)
-    b.barh(y + h / 2, s[:, 3], h, color=GRAY, label="Counterpart", xerr=[s[:, 3] - s[:, 4], s[:, 5] - s[:, 3]], error_kw=eb)
-    b.set_xlim(0, 36)
-    b.set_xlabel("Issues recalled (%)")
-    b.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, handlelength=1.2, columnspacing=0.8)
-    grid(b, "x")
-    panel(b, "(b)", -0.31)
-
-    # (c) file localization: accuracy gap with its 95% bootstrap interval
+    # (b) file localization: accuracy gap with its 95% bootstrap interval
     loc = pd.read_csv(API / "localization_summary.csv").set_index("model").loc[MODELS]
     diff = 100 * loc.all_diff.to_numpy()
     err = np.vstack([diff - 100 * loc.all_ci_low.to_numpy(), 100 * loc.all_ci_high.to_numpy() - diff])
-    c.errorbar(diff, y, xerr=err, fmt="o", ms=3.8, color="k", **eb)
-    c.axvline(0, color="0.4", lw=0.6, ls="--")
-    c.set_xlim(-15, 30)
-    c.set_xlabel("Accuracy gap, Verified $-$ counterpart (points)")
-    grid(c, "x")
-    panel(c, "(c)", -0.31)
-    for ax in (b, c):
-        ax.tick_params(axis="y", length=0)
+    b.errorbar(diff, y, xerr=err, fmt="o", ms=3.8, color="k", **eb)
+    b.axvline(0, color="0.4", lw=0.6, ls="--")
+    b.set_xlim(-15, 30)
+    b.set_xlabel("Accuracy gap, Verified $-$ counterpart (points)")
+    grid(b, "x")
+    panel(b, "(b)", -0.31)
+    b.tick_params(axis="y", length=0)
     save(fig, "fig_swebench_v2")
 
 

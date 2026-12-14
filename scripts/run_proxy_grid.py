@@ -1,5 +1,6 @@
-"""Proxy-metric grid (arXiv 2605.18607): the length-matched difference of differences for
-every core metric x weighting pair, and the report built around it.
+"""Proxy-metric grid (arXiv 2605.18607): the length-balanced difference of differences for
+every core metric x weighting pair, and the report built around it. Length is balanced by
+reweighting within length bins (metrics/calibration.py).
 
 Writes the grid as a Markdown section to the report path in configs/panel.json (docs/_grid.md).
 Every per-item score goes to <work-dir>/runs/proxy_grid_per_item.parquet, every summary number to
@@ -20,15 +21,9 @@ sys.path.insert(0, str(ROOT))
 from metrics import panel as panel_mod  # noqa: E402
 from metrics import proxy_grid as pg  # noqa: E402
 from metrics.proxy_grid import METRIC_LABEL, WEIGHT_NAME  # noqa: E402
-from metrics.calibration import (  # noqa: E402
-    BOOTSTRAP_SEED,
-    N_BOOTSTRAP,
-    excludes_zero,
-    length_matched_indices,
-)
+from metrics.calibration import did, excludes_zero, length_bins  # noqa: E402
 
 BENCHMARKS = ("gsm8k", "gsm1k")
-CHUNK = 500
 TOP = 10
 
 WEIGHT_LABEL = {
@@ -105,9 +100,9 @@ def build_per_item(P, models: list[str], runs_dir: Path, runs: list[str] | None 
     return pd.concat(frames, ignore_index=True), (min(freqs), max(freqs))
 
 
-def comparison_items(P, comp: dict, runs_dir: Path, keep8, keep1):
+def comparison_items(P, comp: dict, runs_dir: Path):
     """Per-item (model - reference) scores of one more model in the target's slot, on the
-    target's length-matched items: (GSM8K rows, GSM1k rows). None if not scored yet."""
+    target's items: (GSM8K rows, GSM1k rows). None if not scored yet."""
     run, label = comp.get("run", comp["model_id"]), comp["label"]
     if not all(run_path(runs_dir, run, b).exists() for b in BENCHMARKS):
         print(f"  comparison {label}: not scored yet, skipped")
@@ -116,21 +111,13 @@ def comparison_items(P, comp: dict, runs_dir: Path, keep8, keep1):
     per_item, _ = build_per_item(P, [m, ref], runs_dir, runs=[run, ref], names=[label, P.label(ref)])
     V = {(b, x): per_item[(per_item.model_id == x) & (per_item.benchmark == b)].sort_values("item_id")[pg.COMBOS]
          .to_numpy(float) for b in BENCHMARKS for x in (m, ref)}
-    return (V["gsm8k", m] - V["gsm8k", ref])[keep8], (V["gsm1k", m] - V["gsm1k", ref])[keep1]
+    return V["gsm8k", m] - V["gsm8k", ref], V["gsm1k", m] - V["gsm1k", ref]
 
 
-def did_columns(label: str, a, b) -> dict:
-    """DiD columns from per-item differences a (GSM8K) and b (GSM1k), with the target's
-    bootstrap (same seed, items resampled within each benchmark)."""
-    point = a.mean(0) - b.mean(0)
-    rng = np.random.default_rng(BOOTSTRAP_SEED)
-    boots = []
-    for start in range(0, N_BOOTSTRAP, CHUNK):
-        c = min(CHUNK, N_BOOTSTRAP - start)
-        wa = rng.multinomial(len(a), np.full(len(a), 1 / len(a)), size=c)
-        wb = rng.multinomial(len(b), np.full(len(b), 1 / len(b)), size=c)
-        boots.append(wa @ a / len(a) - wb @ b / len(b))
-    boots = np.concatenate(boots, 0)
+def did_columns(label: str, a, b, bins) -> dict:
+    """Length-balanced DiD columns from per-item differences a (benchmark) and b (counterpart),
+    on the target's resamples (same seed and set sizes)."""
+    point, boots = did(a, b, bins)
     lo, hi = np.percentile(boots, (2.5, 97.5), axis=0)
     return {f"matched__{label}": point, f"matched_z__{label}": point / boots.std(0, ddof=1),
             f"significant__{label}": [excludes_zero(x, y) for x, y in zip(lo, hi)]}
@@ -140,6 +127,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     panel_mod.add_args(ap)
     ap.add_argument("--runs-dir", default="results/runs", help="where the per-token run parquets are")
+    ap.add_argument("--no-report", action="store_true",
+                    help="skip the report section, whose prose describes the K2 panel (for other panels)")
     args = ap.parse_args()
     P = panel_mod.load(args)
     runs_dir = Path(args.runs_dir) if Path(args.runs_dir).is_absolute() else ROOT / args.runs_dir
@@ -162,31 +151,14 @@ def main() -> None:
     bad = {m: int(np.isnan(V[b][m]).sum()) for b in BENCHMARKS for m in models}
     assert not any(bad.values()), f"NaN per-item scores (zero total weight): {bad}"
 
-    keep8, keep1 = length_matched_indices(nb["gsm8k"], nb["gsm1k"])
+    bins = length_bins(nb["gsm8k"], nb["gsm1k"])
     # per-item target minus reference, paired within each benchmark
     d8 = V["gsm8k"][P.target] - V["gsm8k"][P.reference]
     d1 = V["gsm1k"][P.target] - V["gsm1k"][P.reference]
-    # item sets per benchmark: full (False) and length-matched (True)
-    sets = {False: (d8, d1), True: (d8[keep8], d1[keep1])}
-
-    def did(matched, w8, w1):
-        """DiD as weighted item means; w8/w1 are per-item resample counts (or ones)."""
-        a, b = sets[matched]
-        return w8 @ a / len(a) - w1 @ b / len(b)
-
-    point = {mt: did(mt, *(np.ones(len(x)) for x in sets[mt])) for mt in (False, True)}
-
-    # bootstrap as resample counts: resampling item i k times is weighting it by k
-    rng = np.random.default_rng(BOOTSTRAP_SEED)
-    boots = {mt: [] for mt in point}
-    for start in range(0, N_BOOTSTRAP, CHUNK):
-        c = min(CHUNK, N_BOOTSTRAP - start)
-        for mt in (False, True):
-            w = [rng.multinomial(len(x), np.full(len(x), 1 / len(x)), size=c) for x in sets[mt]]
-            boots[mt].append(did(mt, *w))
-        print(f"  grid bootstrap {start + c}/{N_BOOTSTRAP}", end="\r")
-    boots = {mt: np.concatenate(v, 0) for mt, v in boots.items()}
-    print()
+    # unbalanced (False) and length-balanced (True), on the same resamples
+    point, boots = {}, {}
+    for mt in (False, True):
+        point[mt], boots[mt] = did(d8, d1, bins if mt else None)
 
     rows = []
     for j, col in enumerate(cols):
@@ -201,7 +173,7 @@ def main() -> None:
             row[tag], row[f"{tag}_lo"], row[f"{tag}_hi"] = point[mt][j], lo, hi
             row[f"{tag}_sd"] = s.std(ddof=1)
             row[f"{tag}_z"] = point[mt][j] / row[f"{tag}_sd"]
-        # percent of the unmatched DiD that survives length matching; display only, whole
+        # percent of the unbalanced DiD that survives length balancing; display only, whole
         # percents (raw and matched keep full precision)
         row["retained_pct"] = 100 * abs(row["matched"] / row["raw"])
         row["significant"] = excludes_zero(row["matched_lo"], row["matched_hi"])
@@ -211,30 +183,31 @@ def main() -> None:
     # the target's columns above are unlabeled; each comparison model gets labeled columns
     items = {}
     for comp in P.comparisons:
-        res = comparison_items(P, comp, runs_dir, keep8, keep1)
+        res = comparison_items(P, comp, runs_dir)
         if res is not None:
             items[comp["label"]] = res
-            for k, v in did_columns(comp["label"], *res).items():
+            for k, v in did_columns(comp["label"], *res, bins).items():
                 summary[k] = v
     # a contrast is one comparison minus another on the same items; with the same tokenizer
     # (two checkpoints of one model) the reference cancels exactly
     for con in P.contrasts:
         if con["of"] in items and con["minus"] in items:
             (a1, b1), (a2, b2) = items[con["of"]], items[con["minus"]]
-            for k, v in did_columns(con["label"], a1 - a2, b1 - b2).items():
+            for k, v in did_columns(con["label"], a1 - a2, b1 - b2, bins).items():
                 summary[k] = v
     summary_for_csv(P, summary).to_csv(P.work_dir / "proxy_grid_summary.csv", index=False)
     print(f"wrote {P.work_dir / 'proxy_grid_summary.csv'}")
 
-    write_tables(P, summary, len(keep8), freq_range)
-    write_report(P, section(P, summary))
+    write_tables(P, summary, (len(d8), len(d1)), freq_range)
+    if not args.no_report:
+        write_report(P, section(P, summary))
 
 
 def summary_for_csv(P, s: pd.DataFrame) -> pd.DataFrame:
     """The summary as it is shared: every column names its model, and the unmatched means and
     spreads, which the report does not use and which differ from its matched numbers, are left
     out (2026-10-23). Columns: DiD, CI_low/CI_high (95% bootstrap), z, significant (CI excludes
-    0) per model, length-matched; z_unmatched and retained_pct for the target only."""
+    0) per model, length-balanced; z_unmatched (unbalanced) and retained_pct for the target only."""
     t = P.label(P.target)
     out = s.drop(columns=[c for c in s.columns if c.startswith("mean_")]
                  + ["raw", "raw_lo", "raw_hi", "raw_sd", "matched_sd"])
@@ -265,21 +238,22 @@ def row_cells(r) -> str:
     )
 
 
-def write_tables(P, s: pd.DataFrame, n_matched: int, freq_range: tuple) -> None:
+def write_tables(P, s: pd.DataFrame, n_items: tuple, freq_range: tuple) -> None:
     """One table per core metric, every weighting as a row, in a file of its own."""
     by = s.set_index("combo")
     L = [
         "# Proxy-metric grid: one table per core metric",
         "",
         f"Generated by `scripts/run_proxy_grid.py`; do not edit. Target {P.label(P.target)},",
-        f"reference {P.label(P.reference)}, length-matched GSM8K vs GSM1k ({n_matched} questions",
-        "each). Every metric points the way surprise does, so a negative DiD means the target",
+        f"reference {P.label(P.reference)}, GSM8K vs GSM1k ({n_items[0]} and {n_items[1]} questions,",
+        "reweighted to the same length distribution). Every metric points the way surprise does, so a",
+        "negative DiD means the target",
         "finds GSM8K less surprising than the reference does: the direction exposure predicts.",
         "",
-        "- **DiD [95% CI]**: length-matched difference of differences, with its bootstrap CI;",
+        "- **DiD [95% CI]**: length-balanced difference of differences, with its bootstrap CI;",
         "  `*` marks a CI that excludes zero. In the core metric's own units.",
         "- **z**: DiD divided by its bootstrap standard deviation; comparable across tables.",
-        "- **retained**: matched DiD as a share of the unmatched one; low means length drove it.",
+        "- **retained**: balanced DiD as a share of the unbalanced one; low means length drove it.",
         "",
         "## What each weighting puts weight on",
         "",
@@ -328,7 +302,8 @@ def section(P, s: pd.DataFrame) -> list[str]:
     # the prose below relies on these
     assert by_w.index[0] == "expert_disagreement", by_w
     assert share_m > 2 * share_w, "the prose says the metric matters far more than the weighting"
-    assert by_m.index[-1] == "entropy" and by_m.iloc[-1] > 0 > by_m.iloc[:-1].max(), by_m
+    assert by_m.index[-1] == "entropy" and by_m.iloc[-1] > 0, by_m
+    also_away = [m for m, v in by_m.iloc[:-1].items() if v > 0]
 
     L = [
         f"**{len(toward)} of {n}** combinations put {tgt} on the exposure side with a CI that",
@@ -345,7 +320,9 @@ def section(P, s: pd.DataFrame) -> list[str]:
         + "; per weighting: "
         + ", ".join(f"{WEIGHT_LABEL[w]} {v:+.1f}" for w, v in by_w.items())
         + ". Entropy, which looks only at how spread the model's prediction is and not at the",
-        "text that came, is the only metric that leans away from exposure.",
+        "text that came, leans furthest away from exposure"
+        + ("; " + ", ".join(f"{METRIC_LABEL[m]} ({by_m[m]:+.1f})" for m in also_away)
+           + " also has a median above zero." if also_away else ", the only metric that does."),
         "",
     ]
     if len(toward):
@@ -361,12 +338,12 @@ def section(P, s: pd.DataFrame) -> list[str]:
             )
         L.append("")
     L += [
-        "*Retained* is the matched DiD's share of the raw one: how much survives the length control.",
+        "*Retained* is the balanced DiD's share of the raw one: how much survives the length control.",
         "Above 100% means the raw DiD was the smaller one: length was hiding part of the effect.",
         "",
         "### The whole grid",
         "",
-        "Length-matched *z*; `*` marks a CI that excludes zero. Weightings: p and 1−p are the",
+        "Length-balanced *z*; `*` marks a CI that excludes zero. Weightings: p and 1−p are the",
         "model's probability of the unit and its complement; H and 1−H its normalized entropy;",
         "freq and 1−freq the unit's share of all units; gauss favours units near the question's",
         "typical loss.",
@@ -399,7 +376,7 @@ def section(P, s: pd.DataFrame) -> list[str]:
 
 
 def write_report(P, lines: list[str]) -> None:
-    """The grid section, written to the report path in configs/panel.json."""
+    """The grid section only."""
     P.report.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {P.report}")
 

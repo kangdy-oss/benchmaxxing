@@ -1,0 +1,58 @@
+{
+  "base_model": "TRI-ML/DCLM-1B",
+  "base_revision": "f43c272dab1b06bc5fdd6bbb5819f8a30ef2833b",
+  "epoch": 3,
+  "optimizer_steps": 702,
+  "args": {
+    "data": "data/gsm8k_train.jsonl",
+    "out": "<scratch>/calibration",
+    "epochs": 10,
+    "save": [
+      1,
+      3,
+      10
+    ],
+    "lr": 1e-05,
+    "warmup": 20,
+    "micro_batch": 8,
+    "accum": 4,
+    "seed": 20261212,
+    "max_steps": null
+  },
+  "data": "data/gsm8k_train.jsonl",
+  "data_sha256": "9af753743313ebca14088e09b039fb6d14041efe037b2306e8547b3acba9d203",
+  "n_texts": 7473,
+  "predicted_tokens_per_epoch": 1147949,
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 1.21229152248925,
+      "steps": 234,
+      "elapsed_s": 290.4
+    },
+    {
+      "epoch": 2,
+      "loss": 1.0441999687187733,
+      "steps": 468,
+      "elapsed_s": 587.6
+    },
+    {
+      "epoch": 3,
+      "loss": 0.9688074346929948,
+      "steps": 702,
+      "elapsed_s": 879.1
+    }
+  ],
+  "gpu": "NVIDIA A40",
+  "peak_memory_gb": 33.52686786651611,
+  "start_time": "2026-12-13T22:19:26.783533+00:00",
+  "saved_time": "2026-12-13T22:34:11.403665+00:00",
+  "versions": {
+    "python": "3.12.13",
+    "torch": "2.14.0+cu130",
+    "transformers": "4.57.6",
+    "open_lm": null,
+    "numpy": "2.5.3",
+    "cuda": "13.0"
+  }
+}

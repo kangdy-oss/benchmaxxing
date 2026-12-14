@@ -2,7 +2,7 @@
 which measurement detects a known exposure best?
 
 The train and test splits come from the same source and style, and no train question repeats
-a test one. Every proxy-grid combination (see run_proxy_grid.py) is run as a length-matched
+a test one. Every proxy-grid combination (see run_proxy_grid.py) is run as a length-balanced
 difference of differences, target minus reference, on five comparisons:
 
   test  vs GSM1k        the grid's own comparison, here on the three-set frequency pool
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from metrics import panel as panel_mod  # noqa: E402
 from metrics import proxy_grid as pg  # noqa: E402
-from metrics.calibration import BOOTSTRAP_SEED, N_BOOTSTRAP, length_matched_indices  # noqa: E402
+from metrics.calibration import BOOTSTRAP_SEED, balance, did, length_bins  # noqa: E402
 from scoring.base import results_path  # noqa: E402
 
 SETS = ("gsm8k", "gsm1k", "gsm8k_train")
@@ -42,7 +42,6 @@ COMPARISONS = [
     ("gsm8k", "train_a"),
     ("train_b", "gsm1k"),
 ]
-CHUNK = 500
 
 
 def label(a: str, b: str) -> str:
@@ -76,27 +75,20 @@ def grid_scores(P) -> dict:
     return G
 
 
-def grid_compare(P, G: dict, a: str, b: str, rng) -> pd.DataFrame:
-    """Length-matched DiD of set a against set b for every combination, as in run_proxy_grid,
+def grid_compare(P, G: dict, a: str, b: str) -> pd.DataFrame:
+    """Length-balanced DiD of set a against set b for every combination, as in run_proxy_grid,
     with each model's own gap (its mean on a minus its mean on b) kept beside it."""
     T, R = P.target, P.reference
     cols = pg.COMBOS
     for s in (a, b):
         assert G[(T, s)].index.equals(G[(R, s)].index), f"{s}: models scored different items"
-    ka, kb = length_matched_indices(G[(T, a)].n_bytes.to_numpy(float), G[(T, b)].n_bytes.to_numpy(float))
+    bins = length_bins(G[(T, a)].n_bytes.to_numpy(float), G[(T, b)].n_bytes.to_numpy(float))
     x = {(m, s): G[(m, s)][cols].to_numpy(float) for m in (T, R) for s in (a, b)}
     da, db = x[(T, a)] - x[(R, a)], x[(T, b)] - x[(R, b)]
-    sets = {False: (da, db), True: (da[ka], db[kb])}
     point, boot = {}, {}
-    for mt, (u, v) in sets.items():
-        point[mt] = u.mean(0) - v.mean(0)
-        draws = []
-        for start in range(0, N_BOOTSTRAP, CHUNK):
-            c = min(CHUNK, N_BOOTSTRAP - start)
-            wu = rng.multinomial(len(u), np.full(len(u), 1 / len(u)), size=c)
-            wv = rng.multinomial(len(v), np.full(len(v), 1 / len(v)), size=c)
-            draws.append(wu @ u / len(u) - wv @ v / len(v))
-        boot[mt] = np.concatenate(draws)
+    for mt in (False, True):  # unbalanced, length-balanced; same resamples
+        point[mt], boot[mt] = did(da, db, bins if mt else None)
+    wa, wb = (w[0] for w in balance(np.ones((1, len(da))), np.ones((1, len(db))), bins))
     lo, hi = np.percentile(boot[True], (2.5, 97.5), axis=0)
     sd = boot[True].std(axis=0, ddof=1)
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -110,9 +102,12 @@ def grid_compare(P, G: dict, a: str, b: str, rng) -> pd.DataFrame:
         "combo": cols,
         "metric": [c.split("__")[0] for c in cols],
         "weighting": [c.split("__")[1] for c in cols],
-        "n_matched": len(ka),
-        f"gap__{P.label(T)}": x[(T, a)][ka].mean(0) - x[(T, b)][kb].mean(0),
-        f"gap__{P.label(R)}": x[(R, a)][ka].mean(0) - x[(R, b)][kb].mean(0),
+        "n_a": len(da),
+        "n_b": len(db),
+        "n_eff_a": 1 / (wa**2).sum(),  # Kish effective sizes under the length weights
+        "n_eff_b": 1 / (wb**2).sum(),
+        f"gap__{P.label(T)}": wa @ x[(T, a)] - wb @ x[(T, b)],
+        f"gap__{P.label(R)}": wa @ x[(R, a)] - wb @ x[(R, b)],
         "raw": point[False],
         "matched": point[True],
         "matched_lo": lo,
@@ -130,8 +125,7 @@ def main() -> None:
     P = panel_mod.load(ap.parse_args())
 
     G = grid_scores(P)
-    rng = np.random.default_rng(BOOTSTRAP_SEED)
-    grid = pd.concat([grid_compare(P, G, a, b, rng) for a, b in COMPARISONS], ignore_index=True)
+    grid = pd.concat([grid_compare(P, G, a, b) for a, b in COMPARISONS], ignore_index=True)
     grid.to_csv(P.work_dir / "train_grid_summary.csv", index=False)
     print(f"wrote {P.work_dir / 'train_grid_summary.csv'}")
 

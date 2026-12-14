@@ -24,10 +24,6 @@
     {
       "model_id": "allenai/OLMo-2-0425-1B",
       "label": "OLMo-2-1B-after-midtraining"
-    },
-    {
-      "model_id": "TinyLlama/TinyLlama_v1.1",
-      "label": "TinyLlama-1.1B"
     }
   ],
   "contrasts": [

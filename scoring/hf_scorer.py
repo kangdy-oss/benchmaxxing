@@ -56,10 +56,11 @@ class HFScorer(Scorer):
         if cfg.get("trust_remote_code"):
             load_kwargs["trust_remote_code"] = True
 
-        self.tokenizer = AutoTokenizer.from_pretrained(cfg["model_id"], **load_kwargs)
-        self.model = AutoModelForCausalLM.from_pretrained(
-            cfg["model_id"], dtype=self.dtype, **load_kwargs
-        )
+        # load_path: a local checkpoint scored under the name in model_id (e.g. DCLM-1B after
+        # continued training); without it the weights come from the Hub at the pinned revision
+        src = cfg.get("load_path", cfg["model_id"])
+        self.tokenizer = AutoTokenizer.from_pretrained(src, **load_kwargs)
+        self.model = AutoModelForCausalLM.from_pretrained(src, dtype=self.dtype, **load_kwargs)
         self.model.to(self.device).eval()
 
         if cfg.get("attn_impl") is not None:
