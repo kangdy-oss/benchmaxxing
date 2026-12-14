@@ -48,15 +48,16 @@ Y.S. advised the project, suggested the comparison across metric combinations, a
 server. }
 
 \begin{abstract}
-A model whose training data contained a benchmark can score well on it by recall, and those data are rarely available to check.
-Likelihood-based detectors compare a model's surprise on benchmark text with its surprise on other text, so they confuse exposure
-with differences between the texts. We propose a difference-in-differences test in which a reference model that has not seen the
-benchmark absorbs the difference between the benchmark and a freshly written counterpart. On GSM8K, where a placebo model and
-positive controls of confirmed and known exposure can check the test, seven of 98 metric combinations survive both false
-discovery rate and family-wise error control for a 0.9B-parameter model and replicate on the benchmark's training questions. On
-SWE-bench Verified, where no such check exists, two of four open-weight models find the gold patches 30\% and 25\% less
-perplexing than the reference does, relative to patches for fresh issues from the same repositories, an exposure that the
-standard file-localization check detects in only one of them.
+Benchmark scores are how language models are compared, yet a model trained on a benchmark can score well on it by recall.
+Training data are rarely disclosed, and likelihood-based detectors, which compare a model's surprise on benchmark text with that
+on other text, confuse exposure with differences between the texts. We propose a difference-in-differences test in which a
+reference model that has not seen the benchmark absorbs the difference between the benchmark and a freshly written counterpart.
+On GSM8K, where exposure can be checked, seven of 98 metric combinations survive false discovery rate and family-wise error
+control for a 0.9B-parameter model, and a placebo model and positive controls show which to trust, while the published detectors
+Min-K\%++ and perplexity fail the placebo. On SWE-bench Verified, two of four open-weight models find the gold patches 30\% and
+25\% less perplexing than the reference does, relative to recent patches from the same repositories, an exposure the standard
+file-localization check detects in only one of them. The test needs only token probabilities, a reference model and a fresh
+counterpart, so exposure can be checked even when training data are withheld.
 \end{abstract}
 
 \section{Introduction}
