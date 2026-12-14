@@ -13,21 +13,16 @@ training, and then applied to SWE-bench Verified, the standard benchmark for cod
 
 ## Main results
 
-**Validation on GSM8K.** Of 98 metric combinations screened for K2-Horizon-0.9B, with GSM1k as the counterpart, seven
-survive both false discovery rate control and a max-*T* procedure that accounts for the dependence among combinations, and
-they replicate on GSM8K's training questions. A placebo model (OLMo-2 before mid-training) and a positive control (OLMo-2
-after a mid-training stage that included the GSM8K test set) show which of them to trust. Five respond to the confirmed
-exposure and withstand more bias than the placebo allows, while the published Min-K%++ detector and perplexity are
-significant in the wrong direction for the placebo. Training DCLM-1B on GSM8K's training questions for 1, 3 and 10 epochs
-makes the test questions, which training never showed, 6.7%, 8.6% and 10.1% less perplexing, so exposure to a training
-split reaches the test split.
+**Validation on GSM8K.** On GSM8K, where exposure can be checked, seven of 98 metric combinations survive false discovery rate
+and family-wise error control for K2-Horizon-0.9B, a 0.9B-parameter model. A placebo model and positive controls show which of
+them to trust, while the published detectors Min-K%++ and perplexity fail the placebo.
 
 ![GSM8K screen and replication](docs/manuscript/fig_gsm8k_v2.png)
 
-**Application to SWE-bench Verified.** Against patches for issues filed since August 2026 in the same repositories, two of
-four open-weight models find Verified's gold patches 30% and 25% less perplexing than the reference does, while the
-reference finds both sets equally predictable and most of the 92 computable combinations agree. The standard
-file-localization check detects only one of these models.
+**Application to SWE-bench Verified.** Two of four open-weight models find the gold patches 30% and 25% less perplexing than the
+reference does, relative to recent patches from the same repositories, an exposure the standard file-localization check detects
+in only one of them. The test needs only token probabilities, a reference model and a fresh counterpart, so exposure can be
+checked even when training data are withheld.
 
 ![SWE-bench Verified against a fresh counterpart](docs/manuscript/fig_swebench_v2.png)
 
