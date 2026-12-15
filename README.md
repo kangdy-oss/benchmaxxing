@@ -4,12 +4,12 @@
 
 Unpublished manuscript, December 2026. [Read the manuscript (PDF)](docs/manuscript/manuscript_v2.pdf)
 
-A model whose training data contained a benchmark can score well on it by recall, and those data are rarely available to
-check. This repository contains the code, results and manuscript of a test that detects such exposure from a model's token
-log-likelihoods alone. A target model's gap in surprise between a benchmark and a freshly written counterpart is compared
-with the same gap in a reference model that has not seen the benchmark, so that model strength and the difference between
-the texts cancel. The test is validated on GSM8K, where exposure can be confirmed in training corpora or induced by
-training, and then applied to SWE-bench Verified, the standard benchmark for coding agents, where no such check is possible.
+Benchmark scores are how language models are compared, yet a model trained on a benchmark can score well on it by recall.
+Training data are rarely disclosed, and likelihood-based detectors, which compare a model's surprise on benchmark text with
+that on other text, confuse exposure with differences between the texts. This repository contains the code, results and
+manuscript of a difference-in-differences test in which a reference model that has not seen the benchmark absorbs the
+difference between the benchmark and a freshly written counterpart. The test is validated on GSM8K, where exposure can be
+checked, and then applied to SWE-bench Verified, the standard benchmark for coding agents.
 
 ## Main results
 
