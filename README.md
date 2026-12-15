@@ -87,8 +87,8 @@ done
 .venv-ref/bin/python scripts/check_training_data.py --sets gsm8k_test gsm1k   # infini-gram corpus counts
 ```
 
-**Known doses.** DCLM-1B is trained on GSM8K's training questions on a GPU with about 40 GB, keeping the checkpoints after
-epochs 1, 3 and 10 (`scripts/greatlakes/calibration.sbatch` runs this under Slurm). Each checkpoint is then scored like
+**Known doses.** DCLM-1B is trained on GSM8K's training questions and their solutions on a GPU with about 40 GB, keeping the
+checkpoints after epochs 1, 3 and 10 (`scripts/greatlakes/calibration.sbatch` runs this under Slurm). Each checkpoint is then scored like
 DCLM-1B under the name `TRI-ML/DCLM-1B+gsm8k-train-ep<k>` (`scripts/greatlakes/score_checkpoint.sh <k>`), and compared
 with the original model.
 
@@ -140,7 +140,11 @@ cd docs/manuscript && pdflatex manuscript_v2 && bibtex manuscript_v2 && pdflatex
 
 Benchmark text is not redistributed here, since copies of test sets on the public web are exactly what this work measures.
 The builders above regenerate every file from its original source, and the manifests in `data/` record the dataset revision,
-item count and hash of each file, so a rebuilt file can be checked against the one the results were computed from.
+item count and hash of each file, so a rebuilt file can be checked against the one the results were computed from. The one
+exception is the SWE-bench counterpart, which comes from a live GitHub search run on October 31, 2026, so a rebuild also
+returns issues opened or closed after that date and will not match its hash. `data/swebench_control_issues.csv` lists the
+263 issues it used, with each issue's repository, number, creation date and text hash and the pull request linked to it, so
+the same set can be selected from a rebuild.
 
 ## Citation
 
