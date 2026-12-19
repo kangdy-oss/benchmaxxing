@@ -33,9 +33,16 @@ For a target model $T$, a reference model $R$, a benchmark $b$ and its fresh cou
 $$\hat\theta = (\bar S_{T,b} - \bar S_{T,c}) - (\bar S_{R,b} - \bar S_{R,c}),$$
 
 where $\bar S_{M,B}$ is model $M$'s mean item score on set $B$, computed on text units that both tokenizers split alike.
-The inner difference removes model strength and the outer difference removes the difference between the texts. Section 3
-of the manuscript states the identifying assumption at the level of items and the design choices that make it plausible,
-namely length balancing by reweighting within byte-length bands, the choice of reference and adjustment for measured text
+The inner difference removes model strength and the outer difference removes the difference between the texts.
+
+![The difference-in-differences design](docs/manuscript/fig_overview_v2.png)
+
+*Each column gives a model's expected mean score, the sum of its overall level $\alpha_M$ (gray), the effect of the
+texts' properties $\beta_M^\top\bar f_B$ and its exposure $\theta_M$ (red). What remains is the target's exposure when the
+reference has not seen the benchmark ($\theta_R=0$) and the two models respond alike to the texts ($\Delta=0$).*
+
+Section 3 of the manuscript states the identifying assumption at the level of items and the design choices that make it
+plausible, namely length balancing by reweighting within byte-length bands, the choice of reference and adjustment for measured text
 properties. Uncertainty comes from a paired item bootstrap with 10,000 replicates, the screen over metric combinations is
 controlled by the Benjamini–Hochberg procedure and checked with a bootstrap max-*T* procedure, and a placebo model and
 positive controls test the result.
