@@ -1,26 +1,31 @@
-"""The two figures of manuscript v2 (docs/manuscript/manuscript_v2.tex), in the ICML 2026 layout.
+"""The three figures of manuscript v2 (docs/manuscript/manuscript_v2.tex), in the ICML 2026 layout.
 
 ICML asks for no titles inside the graphic (the caption below does that job), fonts that match the
 10 pt Times text, and no Type-3 fonts: panels are labelled (a), (b), ... underneath, text is Times
-New Roman embedded as TrueType, and widths are the ICML text width (6.75 in). Every quantity drawn
-carries its uncertainty, and the script prints the statistics the captions quote.
+New Roman embedded as TrueType, and widths are the ICML text width (6.75 in), or one column (3.25 in)
+for Figure 1. Every quantity drawn carries its uncertainty, and the script prints the statistics the
+captions quote.
 
 Significance follows the manuscript's one rule: |z| > 1.96 with z = estimate / bootstrap sd, and
 intervals of DiD estimates are estimate +- 1.96 sd.
 
-Figure 1, GSM8K: each combination's length-balanced z on the grid of core metrics x weightings, (a) GSM8K
+Figure 1, the design: each model's expected mean score on the benchmark and the counterpart (Eq. 2),
+the difference within each model, which removes its overall level, and the difference between the models,
+which removes the difference between the texts (Eqs. 3 and 4). It draws no data.
+
+Figure 2, GSM8K: each combination's length-balanced z on the grid of core metrics x weightings, (a) GSM8K
 test vs GSM1k (where they were selected) and (b) GSM8K train vs GSM1k (training questions the selection never
 saw, same GSM1k). Colors step at |z| = 1.96 and at the critical values of Benjamini-Hochberg and max-T (from
 results/multiplicity_summary.csv, written by scripts/run_multiplicity.py); in (b) the same steps are only a scale.
 
-Figure 2, SWE-bench Verified against the fresh counterpart, four lab-server models: (a) the gold-patch
+Figure 3, SWE-bench Verified against the fresh counterpart, four lab-server models: (a) the gold-patch
 DiD estimate for cross-entropy x uniform on the perplexity-ratio scale, exp(estimate), and the reference's
 own ratio, with 95% intervals; (b) the file-localization accuracy gap with its 95% bootstrap interval.
 Reads what
 scripts/run_swebench_did.py and scripts/run_localization.py write to results/api_runs/.
 
 v1 of the manuscript (manuscript.tex) is frozen with the figure files it was built with. Earlier versions of
-both figures, and the code that draws them, are in docs/manuscript/archive/.
+the GSM8K and SWE-bench figures, and the code that draws them, are in docs/manuscript/archive/.
 
     .venv-plot/bin/python scripts/plot_manuscript_figures.py
 """
@@ -34,6 +39,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib import colors  # noqa: E402
+from matplotlib.patches import FancyBboxPatch  # noqa: E402
 from matplotlib.ticker import NullFormatter  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -120,7 +126,7 @@ def figure_gsm8k() -> None:
     zn, ztn = np.nan_to_num(z), np.nan_to_num(zt)  # an undefined cell counts as not significant
     toward, against = zn < -Z95, zn > Z95
     both = ~np.isnan(z) & ~np.isnan(zt)
-    print(f"Figure 1: {toward.sum()} toward and {against.sum()} against exposure with |z| > 1.96, "
+    print(f"Figure 2: {toward.sum()} toward and {against.sum()} against exposure with |z| > 1.96, "
           f"{(np.abs(zn) >= bh).sum()} BH, {(np.abs(zn) >= maxt).sum()} max-T; again on train, "
           f"{(toward & (ztn < -Z95)).sum()} of the {toward.sum()} and {(against & (ztn > Z95)).sum()} of the "
           f"{against.sum()}; Spearman(test z, train z) over {both.sum()} = {spearman(z[both], zt[both]):.2f}; "
@@ -136,12 +142,11 @@ def did(model: str, measurement: str) -> tuple[pd.Series, pd.DataFrame]:
 def figure_swebench() -> None:
     fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 1.95), sharey=True, gridspec_kw={"wspace": 0.12})
     y = np.arange(len(MODELS))
-    eb = dict(ecolor="k", elinewidth=0.7, capthick=0.7)
 
     # (a) gold patch, cross-entropy on the perplexity-ratio scale: exp of the DiD estimate (the target's
     # Verified / counterpart ratio over the reference's) and of the reference's own gap, each with
     # exp(estimate +- 1.96 sd), sd = estimate / z
-    print("Figure 2a, gold patch, cross-entropy x uniform, exp(DiD) [95% CI] / reference's ratio [95% CI]:")
+    print("Figure 3a, gold patch, cross-entropy x uniform, exp(DiD) [95% CI] / reference's ratio [95% CI]:")
     est = []
     for mdl in MODELS:
         r = did(mdl, "swebench_verified_patch")[0].loc["cross_entropy__uniform"]
@@ -152,16 +157,18 @@ def figure_swebench() -> None:
     for mdl, r_, l_, h_ in zip(MODELS, ratio, lo, hi):
         print(f"  {mdl:16s} {r_[0]:.3f} [{l_[0]:.3f}, {h_[0]:.3f}] / {r_[1]:.3f} [{l_[1]:.3f}, {h_[1]:.3f}]")
     a.errorbar(ratio[:, 0], y - 0.14, xerr=[ratio[:, 0] - lo[:, 0], hi[:, 0] - ratio[:, 0]], fmt="o", ms=3.8,
-               color=BLUE, label=r"DiD, $e^{\hat\theta}$", ecolor=BLUE, elinewidth=0.8, capthick=0.8)
+               color=BLUE, label="Target vs. reference (DiD)", ecolor=BLUE, elinewidth=0.8, capthick=0.8)
     a.errorbar(ratio[:, 1], y + 0.14, xerr=[ratio[:, 1] - lo[:, 1], hi[:, 1] - ratio[:, 1]], fmt="o", ms=3.4,
-               color=GRAY, mfc="white", mew=0.8, label="Reference alone", ecolor=GRAY, elinewidth=0.8, capthick=0.8)
-    a.axvline(1, color="0.4", lw=0.6)
+               color=GRAY, mfc="white", mew=0.8, label="Reference alone (DCLM-1B)", ecolor=GRAY, elinewidth=0.8,
+               capthick=0.8)
+    a.axvline(1, color="0.4", lw=0.6, ls="--")  # no difference, dashed in both panels
     a.set_xscale("log")
     a.set_xlim(0.62, 1.16)
     a.set_xticks([0.7, 0.8, 0.9, 1.0, 1.1], ["0.7", "0.8", "0.9", "1", "1.1"])
     a.xaxis.set_minor_formatter(NullFormatter())
     a.set_xlabel("Perplexity ratio, Verified / counterpart")
-    a.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, handlelength=1.2, columnspacing=0.8)
+    a.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, handlelength=1.0, handletextpad=0.4,
+             columnspacing=0.8, borderpad=0.3)
     a.set_yticks(y, MODELS)
     a.invert_yaxis()
     grid(a, "x")
@@ -171,7 +178,7 @@ def figure_swebench() -> None:
     loc = pd.read_csv(API / "localization_summary.csv").set_index("model").loc[MODELS]
     diff = 100 * loc.all_diff.to_numpy()
     err = np.vstack([diff - 100 * loc.all_ci_low.to_numpy(), 100 * loc.all_ci_high.to_numpy() - diff])
-    b.errorbar(diff, y, xerr=err, fmt="o", ms=3.8, color="k", **eb)
+    b.errorbar(diff, y, xerr=err, fmt="o", ms=3.8, color=BLUE, ecolor=BLUE, elinewidth=0.8, capthick=0.8)
     b.axvline(0, color="0.4", lw=0.6, ls="--")
     b.set_xlim(-15, 30)
     b.set_xlabel("Accuracy gap, Verified $-$ counterpart (points)")
@@ -179,6 +186,55 @@ def figure_swebench() -> None:
     panel(b, "(b)", -0.31)
     b.tick_params(axis="y", length=0)
     save(fig, "fig_swebench_v2")
+
+
+def figure_overview() -> None:
+    # Drawn in points, one ICML column wide: each model's expected mean score on each set (Eq. 2), the difference
+    # within a model and the difference between models (Eqs. 3 and 4).
+    W, H = 234.0, 94.0
+    fig = plt.figure(figsize=(W / 72, H / 72))
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set(xlim=(0, W), ylim=(0, H))
+    ax.axis("off")
+    ren = fig.canvas.get_renderer()
+    red, dark, faint = "#b2182b", "0.3", "0.45"  # red marks exposure, as in Figure 2
+
+    def formula(x: float, y: float, parts: list[tuple[str, str]], centre: bool = True) -> float:
+        # one formula in colored pieces, centred on x or starting at x; returns its left edge
+        ts = [ax.text(0, y, s, color=c, fontsize=7, va="baseline") for s, c in parts]
+        ws = [t.get_window_extent(ren).width * 72 / fig.dpi for t in ts]
+        left = x - sum(ws) / 2 if centre else x
+        for t, w in zip(ts, ws):
+            t.set_x(left)
+            left += w
+        return left - sum(ws)
+
+    half, yh, yb, yc, yd, yk, yf = 33.0, 84.0, 69.0, 55.0, 37.0, 25.0, 9.0
+    xs = {"T": 118.0, "R": 192.0}
+    for m, name, color, tint in (("T", "Target $T$", BLUE, "#eaf2f9"), ("R", "Reference $R$", dark, "#f2f2f2")):
+        x = xs[m]
+        ax.add_patch(FancyBboxPatch((x - half, yd - 6), 2 * half, yh + 9 - (yd - 6),
+                                    boxstyle="round,pad=0,rounding_size=3", fc=tint, ec="none"))
+        ax.text(x, yh, name, ha="center", va="baseline", fontsize=7.5, color=color, fontweight="bold")
+        left = formula(x, yb, [(rf"$\alpha_{m}$", faint), (rf"$\:+\:\beta_{m}^{{\top}}\bar{{f}}_b\:+\:$", "k"), (rf"$\theta_{m}$", red)])
+        formula(left, yc, [(rf"$\alpha_{m}$", faint), (rf"$\:+\:\beta_{m}^{{\top}}\bar{{f}}_c$", "k")], centre=False)  # terms aligned
+        ax.text(x - half + 3, yc, "$-$", fontsize=7, va="baseline")
+        ax.plot([x - half + 3, x + half - 3], [yc - 5.5, yc - 5.5], color="k", lw=0.6)
+        formula(x, yd, [(rf"$\beta_{m}^{{\top}}(\bar{{f}}_b-\bar{{f}}_c)\:+\:$", "k"), (rf"$\theta_{m}$", red)])
+    xm = (xs["T"] + xs["R"]) / 2
+    ax.plot([xs["T"], xs["T"], xs["R"], xs["R"]], [yd - 6, yk, yk, yd - 6], color=dark, lw=0.6)
+    ax.annotate("", xy=(xm, yf + 8), xytext=(xm, yk),
+                arrowprops=dict(arrowstyle="-|>", color=dark, lw=0.6, mutation_scale=6, shrinkA=0, shrinkB=0))
+    formula(xm, yf, [(r"$\mathbb{E}\,\hat\theta\;=\;$", "k"), (r"$\theta_T-\theta_R$", red), (r"$\:+\:\Delta$", "k")])
+    lab = dict(ha="left", va="baseline", fontsize=7)
+    note = dict(ha="left", va="baseline", fontsize=6.3, color=faint)
+    ax.text(2, yb, "Benchmark $b$", **lab)
+    ax.text(2, yc, "Counterpart $c$", **lab)
+    ax.text(2, yd + 2.5, "Within each model, $b-c$", **lab)
+    ax.text(2, yd - 5, r"removes model strength $\alpha$", **note)
+    ax.text(2, yf + 2.5, "Between models, $T-R$", **lab)
+    ax.text(2, yf - 5, "removes the text difference", **note)
+    save(fig, "fig_overview_v2")
 
 
 def save(fig, name: str) -> None:
@@ -189,6 +245,7 @@ def save(fig, name: str) -> None:
 
 def main() -> None:
     OUT.mkdir(exist_ok=True)
+    figure_overview()
     figure_gsm8k()
     figure_swebench()
 

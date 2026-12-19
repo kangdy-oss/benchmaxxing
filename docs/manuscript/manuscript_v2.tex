@@ -16,11 +16,10 @@
 \makeatletter
 \renewcommand{\ICML@preprint}{\textit{Unpublished manuscript, December 2026.}}
 \makeatother
+\hypersetup{pdfsubject={Unpublished manuscript, December 2026}}  % the style's default names the ICML proceedings
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage[capitalize,noabbrev]{cleveref}
-
-\newcommand{\m}[1]{\texttt{#1}}
 
 \icmltitlerunning{A Difference-in-Differences Test for Benchmark Exposure}
 
@@ -76,11 +75,25 @@ between the two sets in style, length or time then shifts the score as much as e
 detectors perform near chance \citep{duan2024mia}. Their thresholds are tuned on labeled data that do not exist for a new model,
 uncertainty is rarely reported, and their many variants invite selective reporting.
 
+\begin{figure}[t]
+\begin{center}
+\centerline{\includegraphics[width=\columnwidth]{fig_overview_v2.pdf}}
+\caption{The difference-in-differences design. Each column gives a model's expected mean score on the benchmark and on its
+fresh counterpart, the sum of the model's overall level $\alpha_M$ (gray), the effect of the texts' properties
+$\beta_M^\top\bar f_B$ and its exposure $\theta_M$ (red), as in \Cref{sec:identification}. The difference within each model
+removes the level, and the difference between the models removes that between the texts, leaving the target's exposure
+when the reference has not seen the benchmark ($\theta_R=0$) and the two models respond alike to the texts
+($\Delta=0$).}
+\label{fig:design}
+\end{center}
+\vskip -0.2in
+\end{figure}
+
 We treat exposure detection as a causal comparison and borrow the difference-in-differences (DiD) design
 \citep{angrist2009mostly}. A target model's gap in surprise between a benchmark and its fresh counterpart mixes the
 difference between the two texts with any extra familiarity with the benchmark. A reference model that has not seen the
 benchmark reads the same text, so its gap measures the first alone, and subtracting it leaves the target's exposure under an
-assumption we state and probe.
+assumption we state and probe (\Cref{fig:design}).
 
 We develop the test on GSM8K, where its readings can be checked. GSM1k supplies a counterpart, small open models can be scored
 over their full vocabulary, and the training corpora of some can be searched for the benchmark. We then carry the design to
@@ -97,6 +110,8 @@ of confirmed and known exposure (\Cref{sec:gsm8k,sec:controls}).
 \item An application to SWE-bench Verified finding that two of four open-weight models have most likely seen the gold patches,
 of which the standard file-localization check detects only one (\Cref{sec:swebench}).
 \end{itemize}
+Code and results are available at\\
+\href{https://github.com/kangdy-oss/benchmaxxing}{\nolinkurl{github.com/kangdy-oss/benchmaxxing}}.
 
 \section{Related Work}
 \label{sec:related}
@@ -309,11 +324,13 @@ $z=-2.71$, almost entirely through tokenization, whereas the Min-K\%++-score sur
 choice of reference alone.
 
 \begin{table*}[t]
-\caption{The seven combinations that survive both Benjamini--Hochberg and max-$T$, and cross-entropy with uniform weights, for
-K2-Horizon-0.9B against DCLM-1B. \emph{DiD} is the length-balanced estimate for GSM8K test against GSM1k, in the core metric's units,
-with its 95\% interval, \emph{Ret.} the share retained after length balancing and \emph{Train} the $z$ on GSM8K training questions.
-The last two columns give $z$ for the positive control (OLMo-2 after against before mid-training) and the placebo (OLMo-2 before it).
-Negative values point toward exposure.}
+\caption{Five combinations pass every check. The table lists the seven combinations that survive both Benjamini--Hochberg and
+max-$T$ for K2-Horizon-0.9B against DCLM-1B, grouped by the checks they pass, and cross-entropy with uniform weights, the quantity
+behind perplexity, for comparison. A combination passes when it replicates on GSM8K training questions (\emph{Train}), responds to
+the positive control, OLMo-2 after against before mid-training ($z<-1.96$), and stays quiet for the placebo, OLMo-2 before it
+($|z|<1.96$). Bold marks a failed check and $\dagger$ a combination that also survives adjustment. \emph{DiD} is the
+length-balanced estimate for GSM8K test against GSM1k, in the core metric's units, with its 95\% interval, and \emph{Ret.} the
+share retained after length balancing. Negative values point toward exposure.}
 \label{tab:gsm8k}
 \vskip 0.1in
 \begin{center}
@@ -325,15 +342,21 @@ Negative values point toward exposure.}
 \cmidrule(lr){3-6}\cmidrule(lr){7-7}\cmidrule(l){8-8}
 Core metric & Weighting & DiD [95\% CI] & $z$ & Ret. & Train & OLMo-2 mid & OLMo-2 pre \\
 \midrule
+\multicolumn{8}{@{}l}{\emph{Pass every check}} \\
+Min-K\%++ score & $1-p$\,$^\dagger$ & $-0.049$ [$-0.069$, $-0.028$] & $-4.60$ & 99\% & $-10.3$ & $-2.4$ & $-0.6$ \\
+& $1-$freq\,$^\dagger$ & $-0.028$ [$-0.041$, $-0.016$] & $-4.52$ & 105\% & $-11.5$ & $-2.4$ & $-0.3$ \\
+& Uniform\,$^\dagger$ & $-0.028$ [$-0.040$, $-0.016$] & $-4.51$ & 106\% & $-11.4$ & $-2.3$ & $-0.3$ \\
+& $1-H$\,$^\dagger$ & $-0.029$ [$-0.042$, $-0.016$] & $-4.30$ & 115\% & $-11.2$ & $-2.2$ & $-0.2$ \\
 Rank & Gaussian & $-0.803$ [$-1.141$, $-0.465$] & $-4.66$ & 46\% & $-10.9$ & $-5.3$ & $-0.2$ \\
-Min-K\%++ score & $1-p$ & $-0.049$ [$-0.069$, $-0.028$] & $-4.60$ & 99\% & $-10.3$ & $-2.4$ & $-0.6$ \\
-Min-K\%++ score & $1-$freq & $-0.028$ [$-0.041$, $-0.016$] & $-4.52$ & 105\% & $-11.5$ & $-2.4$ & $-0.3$ \\
-Min-K\%++ score & Uniform & $-0.028$ [$-0.040$, $-0.016$] & $-4.51$ & 106\% & $-11.4$ & $-2.3$ & $-0.3$ \\
-Min-K\%++ score & $1-H$ & $-0.029$ [$-0.042$, $-0.016$] & $-4.30$ & 115\% & $-11.2$ & $-2.2$ & $-0.2$ \\
-Min-K\%++ score & Lowest 10\% & $-0.176$ [$-0.269$, $-0.084$] & $-3.73$ & 97\% & $-8.8$ & $-4.2$ & $+3.6$ \\
-Wrong-confidence & $1-p$ & $-0.006$ [$-0.009$, $-0.002$] & $-3.26$ & 143\% & $-6.2$ & $-0.8$ & $-0.8$ \\
 \midrule
-Cross-entropy (perplexity) & Uniform & $-0.009$ [$-0.025$, $+0.006$] & $-1.20$ & 20\% & $-12.9$ & $-4.2$ & $+2.2$ \\
+\multicolumn{8}{@{}l}{\emph{Fail one check}} \\
+\multicolumn{2}{@{}l}{Min-K\%++ (score, lowest 10\%)} & $-0.176$ [$-0.269$, $-0.084$] & $-3.73$ & 97\% & $-8.8$ & $-4.2$
+& {\boldmath$+3.6$} \\
+Wrong-confidence & $1-p$ & $-0.006$ [$-0.009$, $-0.002$] & $-3.26$ & 143\% & $-6.2$ & {\boldmath$-0.8$} & $-0.8$ \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{For comparison}} \\
+\multicolumn{2}{@{}l}{Perplexity (cross-entropy, uniform)} & $-0.009$ [$-0.025$, $+0.006$] & {\boldmath$-1.20$} & 20\% & $-12.9$
+& $-4.2$ & {\boldmath$+2.2$} \\
 \bottomrule
 \end{tabular}
 \end{small}
@@ -400,7 +423,7 @@ issue. We therefore score the gold patch with the issue as context, and keep the
 tracker, whose format our counterpart cannot reproduce. The counterpart is 263 issues opened on or after August 1, 2026 in the same
 11 repositories and closed with a linked pull request, and for the 173 resolved by a merged pull request that changes non-test
 Python files, that change is the gold patch. The targets are the four open-weight models on our lab's inference server that return
-token log-probabilities, named as served, \m{glm-5.3}, \m{kimi-k3.1-pro}, \m{qwen36-35b-a3b} and \m{k2-horizon-mova}, whose exact
+token log-probabilities, named as served, glm-5.3, kimi-k3.1-pro, qwen36-35b-a3b and k2-horizon-mova, whose exact
 checkpoints and training cutoffs are not visible to us. The server returns only the top 1,000 candidates at each position, which
 leaves 92 of the 99 combinations, each computed under two assumptions about where the remaining probability lies
 (\Cref{app:swebench}). The reference is scored over its full vocabulary.
@@ -423,7 +446,7 @@ $e^{\hat\theta}$ for cross-entropy with uniform weights (filled) and the referen
 \end{figure*}
 
 \paragraph{The gold patch separates the models.} The reference finds Verified's patches and the counterpart's equally predictable,
-with perplexity ratios of 0.99 to 1.02 whose intervals include 1. Against that baseline \m{glm-5.3} and \m{kimi-k3.1-pro} predict
+with perplexity ratios of 0.99 to 1.02 whose intervals include 1. Against that baseline glm-5.3 and kimi-k3.1-pro predict
 Verified's patches far better, with $e^{\hat\theta}$ of 0.70 [0.66, 0.74] and 0.75 [0.70, 0.80], whereas the other two models show
 no difference (\Cref{fig:swebench}a). Bias would have to exceed 0.30 and 0.23 nats per unit to explain these two estimates
 (\Cref{eq:breakdown}), whereas the intervals of the other two models stay within 0.08 of zero. For these two models 83 and 79 of the 92 combinations
@@ -441,25 +464,30 @@ GSM8K. The counterpart issues were written in 2026 and discuss recent versions a
 finds especially unfamiliar.
 
 \paragraph{The standard check misses exposure the patch shows.} Naming the file to fix detects only one of the two models
-(\Cref{fig:swebench}b). \m{glm-5.3} names Verified's files 13 points more often [3.6, 22.1], but \m{kimi-k3.1-pro} shows no gap
+(\Cref{fig:swebench}b). glm-5.3 names Verified's files 13 points more often [3.6, 22.1], but kimi-k3.1-pro shows no gap
 although its patch likelihoods show it has seen Verified's fixes. A capable model names the right file about 80\% of the time from
 the issue alone, so remembering the fix adds little to this check.
 
 \section{Limitations}
 \label{sec:limitations}
 
-The study is ongoing, and its scope is narrow. The GSM8K analysis has one target, one reference and one placebo model, and the
-placebo's exposure is small but not zero. The doses come from continued training, which need not act like exposure during
-pretraining, and they expose only the training split, while the OLMo-2 stage mixed GSM8K with other mathematical data, so no
-control exposes the test questions alone. Nor do the doses express K2's estimate as an amount. On the log scale K2 matches 0.50
-of an epoch on the training questions, at most 0.36 of one on the test questions and 0.87 on their difference, and its units
-differ from the checkpoints'. On SWE-bench,
-two of four models show exposure, which shows that the patch measurement separates models but not how common exposure is, and the
-GSM8K validation does not transfer automatically, because $\Delta$ depends on the model pair and the texts. Every estimate there is
+The evidence is narrow. The GSM8K analysis has one target, one reference and one placebo model, and the placebo's exposure is
+small but not zero. The doses come from continued training, which need not act like exposure during pretraining, and expose only
+the training split, and the OLMo-2 positive control mixed GSM8K with other mathematical data. Nor do the doses express K2's
+estimate as an amount. On the log scale K2 matches 0.50 of an epoch on the training questions, at most 0.36 of one on the test
+questions and 0.87 on their difference, and its units differ from the checkpoints'. On SWE-bench, two of four models show
+exposure, which shows that the patch measurement separates models but not how common exposure is. Every estimate there is
 relative to DCLM-1B, which is far smaller and older than the targets and whose 2,048-token context limits the counterpart to 122
-patches, and the counterpart assumes training cutoffs before August 2026, which we cannot verify. Length balancing and adjustment
-remove part of $\Delta$ but not the part due to properties we did not measure. Finally, familiarity with a benchmark's text is not
-the same as an inflated score, and these measurements do not say how much a score would drop.
+patches, and the counterpart assumes training cutoffs before August 2026, which we cannot verify.
+
+Other limits come with the design. The test needs token log-probabilities, so it cannot examine models served without them, and a
+fresh counterpart, which has to be written or collected for each benchmark. A validation on one benchmark does not transfer
+automatically to another, because $\Delta$ depends on the model pair and the texts. Length balancing and adjustment remove part of
+$\Delta$ but not the part due to properties we did not measure, so every estimate rests on an assumption that the placebo and
+positive controls can challenge but not prove. The test also detects familiarity, not its route. Training on GSM8K's training
+split made its test split familiar as well, so a positive result does not show that a benchmark's own items were seen. Finally,
+familiarity with a benchmark's text is not the same as an inflated score, and these measurements do not say how much a score
+would drop.
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -469,10 +497,7 @@ counterpart with the same comparison in a reference model. Stated at the level o
 the design makes checkable. On GSM8K, multiplicity control, a placebo model and positive controls of confirmed and known exposure
 showed that the test finds familiarity in a small open model and which of its readings to trust. Carried to SWE-bench Verified with
 checks internal to the benchmark, the test finds gold-patch exposure in two of four open-weight models, one of which the standard
-check misses. We are now building a control inside each task. Comparing the likelihood of an original
-solution with that of a minimally revised task's new solution, following the revised tasks of MaxxBench \citep{lo2026maxxbench},
-holds the task nearly fixed, so the difference between texts that the reference absorbs here is small by construction and no
-reference model is needed.
+check misses.
 
 \section*{Acknowledgements}
 
@@ -508,8 +533,7 @@ $(\log p-\mu)/\sigma$ with $\mu$ and $\sigma$ the mean and standard deviation of
 prediction \citep{zhang2025minkpp}. Weightings are uniform, the unit's probability $p$ and $1-p$, the normalized entropy $H$ and
 $1-H$, the unit's share of all units (freq) and $1-$freq, a Gaussian weight favoring units near the item's typical loss, and the
 lowest 10\%, the 10\% of units with the lowest Min-K\%++ score. On GSM8K test and GSM1k, top-1 miss under that selection is 1 for
-every unit and its $z$ is undefined, which leaves 98 combinations. \Cref{fig:gsm8k}a gives the length-balanced $z$ of every
-combination for K2-Horizon-0.9B against DCLM-1B, GSM8K test against GSM1k.
+every unit and its $z$ is undefined, which leaves 98 combinations.
 
 \section{Known Doses}
 \label{app:doses}
@@ -518,20 +542,20 @@ We continued training DCLM-1B on the 7,473 GSM8K training questions, each follow
 two end-of-text tokens, the token that also precedes every scored item, so that each question appears exactly as it is scored.
 Training used AdamW with $\beta=(0.9, 0.95)$ and no weight decay, a learning rate of $10^{-5}$ held constant after a 20-step linear
 warmup, and 32 sequences per step, with float32 weights and optimizer state and a bfloat16 forward pass, for 2,340 steps over ten
-epochs on one NVIDIA A40 GPU. The mean training loss was 1.21 nats per token in the first epoch, 0.97 in the third and 0.42 in the
-tenth. Each checkpoint was scored like the other local models, in float32 over the full vocabulary, and compared with the original
-DCLM-1B as K2 is in \Cref{sec:gsm8k} (\Cref{tab:doses}).
+epochs on one NVIDIA A40 GPU. Each checkpoint was scored like the other local models, in float32 over the full vocabulary, and
+compared with the original DCLM-1B as K2 is in \Cref{sec:gsm8k} (\Cref{tab:doses}).
 
 \begin{table}[ht]
 \caption{Known doses: DCLM-1B continued on GSM8K training questions for 1, 3 and 10 epochs against the original model, with
 K2-Horizon-0.9B against DCLM-1B for comparison. The first three rows give $e^{\hat\theta}$ for cross-entropy with uniform weights
-with its 95\% interval, below 1 when the first set is less perplexing relative to the second. The next two count the defined
-combinations with $|z|>1.96$ in each direction, and the last eight give $z$ on GSM8K test against GSM1k for the combinations of
-\Cref{tab:gsm8k}.}
+with its 95\% interval, below 1 when the first set is less perplexing relative to the second. The fourth counts the defined
+combinations in which, with $|z|>1.96$, GSM8K test or training questions are the more familiar, and the last eight give $z$ on
+GSM8K test against GSM1k for the combinations of \Cref{tab:gsm8k}.}
 \label{tab:doses}
 \vskip 0.1in
 \begin{center}
 \begin{small}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lllll@{}}
 \toprule
 & 1 epoch & 3 epochs & 10 epochs & K2-Horizon-0.9B \\
@@ -540,17 +564,16 @@ GSM8K test against GSM1k & 0.933 [0.923, 0.943] & 0.914 [0.902, 0.925] & 0.899 [
 GSM8K training questions against GSM1k & 0.861 [0.854, 0.868] & 0.698 [0.692, 0.704] & 0.131 [0.128, 0.134] & 0.928 [0.917, 0.938] \\
 GSM8K test against training questions & 1.082 [1.072, 1.093] & 1.296 [1.282, 1.310] & 6.466 [6.309, 6.628] & 1.071 [1.059, 1.083] \\
 \midrule
-Test against GSM1k, toward / against exposure & 69 / 1 & 84 / 1 & 60 / 1 & 29 / 5 \\
-Test against training, test / training more familiar & 0 / 77 & 2 / 95 & 3 / 95 & 0 / 68 \\
+Test / training more familiar & 0 / 77 & 2 / 95 & 3 / 95 & 0 / 68 \\
 \midrule
-Rank, Gaussian & $-3.9$ & $-4.2$ & $-3.5$ & $-4.7$ \\
 Min-K\%++ score, $1-p$ & $-4.9$ & $-6.2$ & $-0.6$ & $-4.6$ \\
 Min-K\%++ score, $1-$freq & $-5.7$ & $-7.4$ & $-1.3$ & $-4.5$ \\
 Min-K\%++ score, uniform & $-5.7$ & $-7.4$ & $-1.3$ & $-4.5$ \\
 Min-K\%++ score, $1-H$ & $-5.3$ & $-7.1$ & $-1.3$ & $-4.3$ \\
-Min-K\%++ score, lowest 10\% & $-5.3$ & $-6.1$ & $-0.6$ & $-3.7$ \\
+Rank, Gaussian & $-3.9$ & $-4.2$ & $-3.5$ & $-4.7$ \\
+Min-K\%++ (score, lowest 10\%) & $-5.3$ & $-6.1$ & $-0.6$ & $-3.7$ \\
 Wrong-confidence, $1-p$ & $-0.8$ & $-2.7$ & $-0.5$ & $-3.3$ \\
-Cross-entropy, uniform & $-12.2$ & $-13.9$ & $-6.1$ & $-1.2$ \\
+Perplexity (cross-entropy, uniform) & $-12.2$ & $-13.9$ & $-6.1$ & $-1.2$ \\
 \bottomrule
 \end{tabular}
 \end{small}
@@ -585,10 +608,10 @@ perplexity ratio, each with its 95\% interval.}
 \cmidrule(lr){2-4}\cmidrule(l){5-7}
 Model & BH & $e^{\hat\theta}$ & Reference & BH & $e^{\hat\theta}$ & Reference \\
 \midrule
-\m{glm-5.3} & 83 / 5 & 0.700 [0.660, 0.742] & 0.994 [0.914, 1.081] & 22 / 8 & 1.026 [0.968, 1.087] & 0.578 [0.526, 0.635] \\
-\m{kimi-k3.1-pro} & 79 / 2 & 0.745 [0.697, 0.796] & 1.011 [0.931, 1.099] & 21 / 23 & 1.152 [1.083, 1.226] & 0.585 [0.532, 0.644] \\
-\m{qwen36-35b-a3b} & 0 / 0 & 1.006 [0.940, 1.077] & 0.990 [0.914, 1.072] & 2 / 69 & 1.243 [1.173, 1.316] & 0.599 [0.546, 0.657] \\
-\m{k2-horizon-mova} & 0 / 0 & 0.979 [0.940, 1.020] & 1.020 [0.938, 1.108] & 2 / 72 & 1.384 [1.327, 1.443] & 0.574 [0.523, 0.631] \\
+glm-5.3 & 83 / 5 & 0.700 [0.660, 0.742] & 0.994 [0.914, 1.081] & 22 / 8 & 1.026 [0.968, 1.087] & 0.578 [0.526, 0.635] \\
+kimi-k3.1-pro & 79 / 2 & 0.745 [0.697, 0.796] & 1.011 [0.931, 1.099] & 21 / 23 & 1.152 [1.083, 1.226] & 0.585 [0.532, 0.644] \\
+qwen36-35b-a3b & 0 / 0 & 1.006 [0.940, 1.077] & 0.990 [0.914, 1.072] & 2 / 69 & 1.243 [1.173, 1.316] & 0.599 [0.546, 0.657] \\
+k2-horizon-mova & 0 / 0 & 0.979 [0.940, 1.020] & 1.020 [0.938, 1.108] & 2 / 72 & 1.384 [1.327, 1.443] & 0.574 [0.523, 0.631] \\
 \bottomrule
 \end{tabular}
 \end{small}
