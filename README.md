@@ -37,9 +37,9 @@ The inner difference removes model strength and the outer difference removes the
 
 ![The difference-in-differences design](docs/manuscript/fig_overview_v2.png)
 
-*Each column gives a model's expected mean score, the sum of its overall level $\alpha_M$ (gray), the effect of the
+Each column gives a model's expected mean score, the sum of its overall level $\alpha_M$ (gray), the effect of the
 texts' properties $\beta_M^\top\bar f_B$ and its exposure $\theta_M$ (red). What remains is the target's exposure when the
-reference has not seen the benchmark ($\theta_R=0$) and the two models respond alike to the texts ($\Delta=0$).*
+reference has not seen the benchmark ($\theta_R=0$) and the two models respond alike to the texts ($\Delta=0$).
 
 Section 3 of the manuscript states the identifying assumption at the level of items and the design choices that make it
 plausible, namely length balancing by reweighting within byte-length bands, the choice of reference and adjustment for measured text
